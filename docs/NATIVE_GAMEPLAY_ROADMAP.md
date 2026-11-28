@@ -169,3 +169,20 @@ El catálogo se muestra como `habilidades catalogadas (no integradas)` y `técni
 - No se declara validado hasta que el workflow termine y el APK se pruebe en dispositivo.
 
 - Los cinco contadores iniciales también se guardan dentro de cada resultado final del historial offline y se muestran en la lista de amistosos recientes.
+
+
+## Mejoras de presentación 3D del amistoso — 2026-11-28
+
+- [x] Cámara lateral elevada de retransmisión con seguimiento suavizado.
+- [x] Primer humanoide procedural articulado para 22 futbolistas, con mallas low-poly propias de torso y pantalón.
+- [x] Orientación individual: futbolistas de campo miran hacia su desplazamiento; los porteros miran al balón.
+- [x] Rotación de 180 grados de la orientación de todos los jugadores al cambiar de campo en el segundo tiempo.
+- [x] Paletas de camiseta, ribete, pantalón, medias y portero conectadas desde las fichas canónicas de los dos clubes originales.
+- [x] Pruebas host C++ de dirección, quietud y giro de medio tiempo; ejecución integrada en el workflow Android.
+- [x] Prueba estática de conexión de kits por Java/JNI y render nativo.
+- [ ] La camiseta local de FC Río de Argenti requiere cotejo visual con la referencia del propietario antes de marcar su paleta como definitiva.
+- [ ] Cargador glTF/GLB, skinning, esqueleto y clips deportivos.
+- [ ] Materiales, texturas, sombras, iluminación y crowd de estadio.
+- [ ] Validación visual, FPS, memoria, temperatura y partido completo en Android físico.
+
+Referencias públicas revisadas: `the3deer/android-3D-model-viewer` y `the3deer/android-3D-engine` (MIT), `jkuhlmann/cgltf` (MIT), `guillaumeblanc/ozz-animation` (MIT) y `KhronosGroup/glTF-Sample-Assets` (licencias por modelo). La documentación `docs/FIFA_STYLE_FRIENDLY_3D_RESEARCH_2026-11-28.md` registra los hallazgos y las decisiones de integración.
