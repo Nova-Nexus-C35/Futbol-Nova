@@ -35,7 +35,8 @@ No cambiar el estado a `implemented` por crear una pantalla, un JSON o una descr
 
 ## P1 — Reglas del fútbol
 
-- [ ] Máquina de estados de reinicio: saque inicial, banda, córner, saque de meta, tiro libre y penalti.
+- [x] Reinicios básicos por salida: saque de banda, córner y saque de meta; se determina el equipo beneficiado según el último toque, se detiene el reloj durante la preparación y el marcador identifica el reinicio.
+- [ ] Completar saque inicial formal, tiros libres, barrera, penaltis y reinicios con control manual.
 - [ ] Fuera de juego con posición, participación e interferencia.
 - [ ] Faltas y ventaja.
 - [ ] Tarjetas amarilla/roja y expulsiones.
@@ -146,3 +147,13 @@ El catálogo se muestra como `habilidades catalogadas (no integradas)` y `técni
 - `MainActivity` guarda una sola vez al mostrar el final del partido y muestra los cinco resultados más recientes en Inicio.
 - La validación estática de integración comprueba el almacenamiento, límite, escritura al final y lectura de historial.
 - Esto no sustituye un guardado completo de partido/carrera ni permite reanudar una partida interrumpida.
+
+
+### Reinicios básicos de balón fuera — 2026-11-28
+
+- El motor registra el último equipo que tocó el balón.
+- Una salida por banda asigna saque al equipo contrario.
+- Una salida por línea de meta distingue córner (último toque del defensor) y saque de meta (último toque del atacante), teniendo en cuenta qué portería defiende cada equipo tras el descanso.
+- El reloj de partido se detiene mientras se prepara el reinicio. El equipo local recupera el control del jugador más cercano; el equipo visitante ejecuta una salida automática básica.
+- El marcador muestra `SAQUE DE BANDA`, `CÓRNER` o `SAQUE DE META` durante la preparación.
+- La prueba estática `tools/test_native_match_integration.py` verifica las conexiones; faltan pruebas instrumentadas de trayectorias y decisión arbitral en dispositivo.
