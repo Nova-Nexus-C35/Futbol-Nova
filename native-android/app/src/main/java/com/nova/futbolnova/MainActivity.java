@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
     private static native int nativeGetMatchPhase();
     private static native int nativeGetRestartType();
     private static native void nativeSetStadiumTheme(int seatingColor,int accentColor,int roofColor,int secondaryAccentColor);
+    private static native void nativeSetTeamKit(int team,int shirtColor,int trimColor,int shortsColor,int sockColor,int goalkeeperColor);
     static native void nativeSetPlayerProfile(int slot,float heightCm,int overall,float pace,float dribbling,float defending,float goalkeeperDiving,float goalkeeperHandling,float goalkeeperKicking,float goalkeeperReflexes,float goalkeeperSpeed,float goalkeeperPositioning);
 
     @Override public void onCreate(Bundle state) {
@@ -351,6 +352,8 @@ public final class MainActivity extends Activity {
                 @Override public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,javax.microedition.khronos.egl.EGLConfig cfg){
                     nativeInit();
                     if(homeTeam!=null)nativeSetStadiumTheme(homeTeam.stadiumSeatingColor,homeTeam.stadiumAccentColor,homeTeam.stadiumRoofColor,homeTeam.stadiumSecondaryAccentColor);
+                    if(homeTeam!=null)nativeSetTeamKit(0,homeTeam.kitShirtColor,homeTeam.kitAccentColor,homeTeam.kitShortsColor,homeTeam.kitSockColor,homeTeam.kitGoalkeeperColor);
+                    if(awayTeam!=null)nativeSetTeamKit(1,awayTeam.kitShirtColor,awayTeam.kitAccentColor,awayTeam.kitShortsColor,awayTeam.kitSockColor,awayTeam.kitGoalkeeperColor);
                     data.applyTeam(0,homeTeam);data.applyTeam(11,awayTeam);
                 }
                 @Override public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl,int w,int h){nativeResize(w,h);}
