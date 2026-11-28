@@ -166,6 +166,18 @@ require("1.0f-std::exp(-dt*2.6f)" in engine and "broadcastCameraReady=false" in 
         "broadcast camera must smooth tracking and reset cleanly when a new match initializes")
 require("lookAt(broadcastCameraEye,broadcastCameraFocus" in engine,
         "OpenGL view matrix must use the smoothed broadcast camera")
+require("modelBetween(V3 a,V3 b,float radius)" in engine and "playerLocalPoint(" in engine,
+        "native players must use articulated joint-to-joint limb transforms")
+require("drawLimb(" in engine and "V3 shoulder" in engine and "V3 knee" in engine,
+        "human player renderer must build articulated arms and legs from shoulder/elbow/wrist and hip/knee/ankle joints")
+require("std::array<float,22> playerAnimationPhase" in engine and "std::array<float,22> playerMotion" in engine,
+        "each of the 22 players must retain independent locomotion animation state")
+require("playerMotion[(size_t)i]=paused?0.0f:std::clamp(speed/5.2f,0.0f,1.0f)" in engine,
+        "locomotion blend must follow actual rendered player displacement and stop while paused")
+require("drawPlayer(vp,players[(size_t)i],i<11,yaw,i,playerMotion[(size_t)i],playerAnimationPhase[(size_t)i])" in engine,
+        "all 22 match actors must render with per-player motion and animation phase")
+require("const float legSwing=std::sin(gait)" in engine and "const float armSwing=std::sin(gait+3.14159f)" in engine,
+        "procedural gait must animate opposite legs and counter-swinging arms")
 require("std::array<V3,22> players" in engine, "native match must retain 22 player actors")
 require("void updateKeeper" in engine and "takeShot" in engine,
         "basic goalkeeper and opponent decision logic must remain connected")
