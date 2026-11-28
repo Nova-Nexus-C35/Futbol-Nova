@@ -27,7 +27,7 @@ float ballX=0,ballZ=.72f,ballY=.22f,ballVX=0,ballVY=0,ballVZ=0,ballReleaseTimer=
 float playerX=0,playerZ=0.0f,playerYaw=3.1415926f,matchTime=0,matchSeconds=0; int homeScore=0,awayScore=0; int controlledPlayer=9; float halfDurationSeconds=180.0f; int matchPhase=0; bool homeDefendsNegative=true;
 int goalSequencePhase=0; bool goalScoringHome=true; float goalSequenceTimer=0.0f;
 int restartType=0,restartTeam=0,lastTouchTeam=0; float restartTimer=0.0f,restartX=0.0f,restartZ=0.0f;
-Mesh fieldMesh{},lineMesh{},sphereMesh{},standMesh{},roofMesh{},stadiumAccentMesh{},goalMesh{};
+Mesh fieldMesh{},lineMesh{},sphereMesh{},torsoMesh{},shortsMesh{},standMesh{},roofMesh{},stadiumAccentMesh{},goalMesh{};
 V3 stadiumSeatColor{.055f,.085f,.12f};
 V3 stadiumAccentColor{.0f,.81f,.91f};
 V3 stadiumRoofColor{.025f,.04f,.08f};
@@ -99,6 +99,33 @@ GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShader
 void makeProgram(){GLuint v=shader(GL_VERTEX_SHADER,VS),f=shader(GL_FRAGMENT_SHADER,FS);program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);mvpLoc=glGetUniformLocation(program,"uMVP");colorLoc=glGetUniformLocation(program,"uColor");}
 Mesh mesh(const std::vector<Vertex>&v,GLenum mode=GL_TRIANGLES){Mesh m;m.mode=mode;m.count=(GLsizei)v.size();glGenVertexArrays(1,&m.vao);glGenBuffers(1,&m.vbo);glBindVertexArray(m.vao);glBindBuffer(GL_ARRAY_BUFFER,m.vbo);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)0);glBindVertexArray(0);return m;}
 Mesh makeSphere(){std::vector<Vertex>v;const int rings=12,segs=16;for(int i=0;i<rings;i++){float a1=-1.5707963f+3.1415926f*i/rings,a2=-1.5707963f+3.1415926f*(i+1)/rings;for(int j=0;j<segs;j++){float b1=6.2831853f*j/segs,b2=6.2831853f*(j+1)/segs;auto p=[](float a,float b){return Vertex{std::cos(a)*std::cos(b),std::sin(a),std::cos(a)*std::sin(b)};};Vertex p1=p(a1,b1),p2=p(a2,b1),p3=p(a2,b2),p4=p(a1,b2);v.insert(v.end(),{p1,p2,p3,p1,p3,p4});}}return mesh(v);}
+Mesh makeBodyMesh(const float*ys,const float*rx,const float*rz,int rings){
+ std::vector<Vertex> v;const int segments=10;
+ for(int ring=0;ring<rings-1;ring++){
+  for(int i=0;i<segments;i++){
+   float a=6.2831853f*(float)i/(float)segments;
+   float b=6.2831853f*(float)(i+1)/(float)segments;
+   Vertex p1{rx[ring]*std::cos(a),ys[ring],rz[ring]*std::sin(a)};
+   Vertex p2{rx[ring+1]*std::cos(a),ys[ring+1],rz[ring+1]*std::sin(a)};
+   Vertex p3{rx[ring+1]*std::cos(b),ys[ring+1],rz[ring+1]*std::sin(b)};
+   Vertex p4{rx[ring]*std::cos(b),ys[ring],rz[ring]*std::sin(b)};
+   v.insert(v.end(),{p1,p2,p3,p1,p3,p4});
+  }
+ }
+ return mesh(v);
+}
+Mesh makeTorsoMesh(){
+ const float y[]={-.5f,-.16f,.22f,.5f};
+ const float x[]={.68f,.88f,1.0f,.78f};
+ const float z[]={.56f,.68f,.64f,.52f};
+ return makeBodyMesh(y,x,z,4);
+}
+Mesh makeShortsMesh(){
+ const float y[]={-.5f,.5f};
+ const float x[]={.82f,.94f};
+ const float z[]={.62f,.68f};
+ return makeBodyMesh(y,x,z,2);
+}
 void draw(const Mesh&m,const std::array<float,16>&vp,const std::array<float,16>&mod,float r,float g,float b,float a=1){auto mvp=mul(vp,mod);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,mvp.data());glUniform4f(colorLoc,r,g,b,a);glBindVertexArray(m.vao);glDrawArrays(m.mode,0,m.count);}
 void drawLimb(const std::array<float,16>&vp,V3 origin,float yaw,V3 from,V3 to,float radius,float r,float g,float b){
  V3 a=playerLocalPoint(origin,yaw,from.x,from.y,from.z);
@@ -112,7 +139,7 @@ void initField(){
  for(int i=0;i<48;i++){float a=6.2831853f*i/48;line(l,9*std::cos(a),9*std::sin(a),9*std::cos(a+6.2831853f/48),9*std::sin(a+6.2831853f/48));}
  line(l,-34,-20,-18,-20);line(l,-18,-20,-18,20);line(l,-18,20,-34,20);
  line(l,34,-20,18,-20);line(l,18,-20,18,20);line(l,18,20,34,20);
- lineMesh=mesh(l,GL_LINES);sphereMesh=makeSphere();
+ lineMesh=mesh(l,GL_LINES);sphereMesh=makeSphere();torsoMesh=makeTorsoMesh();shortsMesh=makeShortsMesh();
  std::vector<Vertex> stands={
  {-42,0,-58},{-36,0,-58},{-36,7,-58},{-42,7,-58},{-42,0,58},{-36,0,58},{-36,7,58},{-42,7,58},
  {36,0,-58},{42,0,-58},{42,7,-58},{36,7,-58},{36,0,58},{42,0,58},{42,7,58},{36,7,58},
@@ -212,9 +239,9 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,
  const float kneeLift=std::max(0.0f,std::cos(gait))*(.10f*motion);
  const float armSwing=std::sin(gait+3.14159f)*(.17f*motion);
  const float armLift=celebrating?.34f:0.0f;
- draw(sphereMesh,vp,model(p.x,p.y+1.04f*h,p.z,.285f*athletic,.39f*h,.19f,yaw),r,g,b);
+ draw(torsoMesh,vp,model(p.x,p.y+1.08f*h,p.z,.30f*athletic,.78f*h,.22f,yaw),r,g,b);
  draw(sphereMesh,vp,model(p.x,p.y+1.035f*h,p.z-.187f,.018f,.27f*h,.014f,yaw),.92f,.94f,.86f);
- draw(sphereMesh,vp,model(p.x,p.y+.70f*h,p.z,.225f*athletic,.17f*h,.17f,yaw),.055f,.065f,.075f);
+ draw(shortsMesh,vp,model(p.x,p.y+.70f*h,p.z,.235f*athletic,.25f*h,.19f,yaw),.055f,.065f,.075f);
  draw(sphereMesh,vp,model(p.x,p.y+1.43f*h,p.z,.075f*h,.10f*h,.075f*h,yaw),.78f,.58f,.46f);
  draw(sphereMesh,vp,model(p.x,p.y+1.57f*h,p.z,.145f*h,.17f*h,.14f*h),.88f,.72f,.58f);
  draw(sphereMesh,vp,model(p.x,p.y+1.70f*h,p.z+.018f,.145f*h,.052f*h,.145f*h),.10f,.075f,.055f);
