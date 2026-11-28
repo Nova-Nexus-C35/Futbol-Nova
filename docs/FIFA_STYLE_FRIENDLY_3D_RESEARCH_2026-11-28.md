@@ -81,6 +81,7 @@ El runtime sigue offline-first y el paquete base conserva el amistoso local. La 
 ### Fase A — Cámara y legibilidad del partido
 - [x] Cámara lateral elevada con seguimiento suavizado en esta rama.
 - [ ] Ajustar zoom/encuadre en proporciones de pantalla reales y ambos tiempos.
+- [x] Orientación individual de 22 futbolistas hacia su desplazamiento; porteros miran al balón y los ángulos cambian al invertir campos.
 - [ ] Añadir presets de cámara: retransmisión, amplia y cercana.
 - [ ] Validar FPS y legibilidad de jugadores en Android ARM64.
 
@@ -89,6 +90,7 @@ El runtime sigue offline-first y el paquete base conserva el amistoso local. La 
 - [x] Mallas low-poly propias para torso y pantalón, en lugar de una única silueta esférica.
 - [ ] Definir esqueleto humano estándar y contrato de retargeting para modelos importados.
 - [ ] Añadir cargador glTF 2.0/GLB y materiales de equipación.
+- [x] Leer paletas de camiseta, ribete, pantalón, medias y portero desde el catálogo canónico de los clubes de exhibición (la camiseta local RDA conserva estado provisional).
 - [ ] Skinning GPU con fallback CPU según capacidades GLES.
 - [ ] Clips originales: idle, caminar, trotar, sprint, frenar, girar, primer toque, conducción, pase, tiro, cabeceo, entrada, caída, levantarse, portero y celebración.
 - [ ] Sustituir progresivamente los actores de esferas por modelos humanos, manteniendo fallback procedural para errores/capacidad baja.
@@ -107,7 +109,7 @@ El runtime sigue offline-first y el paquete base conserva el amistoso local. La 
 - [ ] Repeticiones y cámaras de balón parado.
 
 ### Fase E — Validación
-- [ ] CI C++ host + pruebas JVM + validación de datos + APK ARM64.
+- [x] CI C++ host + pruebas JVM + validación de datos + APK ARM64 para el estado actual de esta rama; mantener CI obligatorio después de cada cambio.
 - [ ] Instalación física en Android ARM64.
 - [ ] Completar un amistoso de dos tiempos con ambos equipos controlables/IA, pausa, gol, reinicios y revancha.
 - [ ] Medir FPS, memoria, temperatura y consumo; documentar teléfono y versión Android.
@@ -126,3 +128,26 @@ El runtime sigue offline-first y el paquete base conserva el amistoso local. La 
 Amistosos no se declara terminado por mostrar 22 figuras o compilar la APK. Debe permitir seleccionar dos plantillas válidas, entrar a un estadio 3D reconocible, controlar futbolistas con respuesta inmediata, jugar contra una IA funcional, marcar goles, ejecutar reglas y reinicios, completar ambos tiempos y volver a jugar sin conexión en un Android real.
 
 **Estado de esta entrega:** cámara de retransmisión y primera iteración de futbolistas procedurales articulados implementadas en código con pruebas estáticas. Aún no hay modelos humanos skinned de alta fidelidad, animaciones importadas, gráficos equivalentes a FIFA ni validación física/visual en teléfono.
+
+## 8. Segunda mejora implementada — orientación individual y equipaciones de club
+
+La iteración posterior de esta rama mejora la lectura del movimiento y la identidad de cada equipo:
+
+- Cada uno de los 22 actores conserva su propio ángulo de orientación. Los futbolistas de campo giran hacia el vector real de desplazamiento, en lugar de mirar siempre hacia el mismo extremo del estadio.
+- Los porteros orientan el cuerpo hacia la posición del balón.
+- Al comenzar el segundo tiempo, todos los jugadores giran 180 grados junto con el cambio de campo.
+- El renderer ya no fuerza un único color rojo/azul por equipo: recibe los colores de camiseta, ribetes, pantalón, medias y portero desde la ficha canónica del club.
+- La equipación de Nova C35 usa su propuesta azul marino/cian y su color de portero amarillo.
+- FC Río de Argenti usa el azul río/plata y su color de portero ámbar. Su camiseta local todavía toma el color azul del estadio como fallback porque el registro conserva una imagen de referencia externa pendiente de cotejo visual. Esta paleta se mantiene marcada como provisional; no se afirma que sea la equipación final aprobada.
+- Se añadieron pruebas C++ independientes para orientación, movimiento cardinal y giro de medio tiempo; el workflow Android las ejecuta con `-Wall -Wextra -Werror`. La prueba estática también comprueba la conexión de kits por Java/JNI al renderer.
+
+### Repositorios públicos adicionales evaluados
+
+| Repositorio | Licencia comprobada | Aporte evaluado | Decisión |
+|---|---|---|---|
+| [the3deer/android-3D-model-viewer](https://github.com/the3deer/android-3D-model-viewer) y [the3deer/android-3D-engine](https://github.com/the3deer/android-3D-engine) | MIT en el visor y motor; el visor declara JglTF MIT | Android API 26+, OpenGL ES 2/3, loaders modulares, glTF, skinning, animación, iluminación y estructuras PBR | Referencia de arquitectura y compatibilidad móvil. No se importa el motor entero: Fútbol Nova conserva su runtime propio Java/C++/OpenGL ES y evita duplicar escena, UI y render. |
+| [jkuhlmann/cgltf](https://github.com/jkuhlmann/cgltf) | MIT | Parser/writer glTF 2.0 de un solo archivo, C99; cabecera v1.15 revisada | Candidato preferido para el primer cargador GLB nativo ligero, pendiente de integrar y probar en NDK. |
+| [guillaumeblanc/ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | MIT (LICENSE.md revisado) | Runtime C++ de reproducción, muestreo y mezcla de animaciones esqueléticas, con conversores offline desde glTF y otros formatos | Candidato para una fase posterior si el tamaño, el tiempo de compilación y el consumo Android son aceptables; no se añade aún como dependencia. |
+| [KhronosGroup/glTF-Sample-Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) | Licencia definida por cada modelo; varias muestras declaran CC BY 4.0 | Modelos de prueba para validar importación, materiales y animación | Usar solo activos concretos tras comprobar el README y la licencia individual. No asumir una licencia única para todo el repositorio. |
+
+**Siguiente bloque de trabajo visual:** integrar el parser glTF/GLB elegido, establecer el esqueleto humano NOVA y el contrato de skinning, añadir un modelo de prueba con licencia verificable y clips originales de idle/carrera/pase/tiro. Mantener el humanoide procedural como fallback mientras el pipeline no haya superado pruebas de carga, animación, memoria y FPS en Android.
