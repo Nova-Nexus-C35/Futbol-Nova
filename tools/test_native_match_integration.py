@@ -182,6 +182,18 @@ require("drawPlayer(vp,players[(size_t)i],i<11,yaw,i,playerMotion[(size_t)i],pla
         "all 22 match actors must render with per-player motion and animation phase")
 require("const float legSwing=std::sin(gait)" in engine and "const float armSwing=std::sin(gait+3.14159f)" in engine,
         "procedural gait must animate opposite legs and counter-swinging arms")
+require("std::array<float,22> playerFacing" in engine and "PlayerMotionPolicy.h" in engine,
+        "each footballer must retain an independent facing direction")
+require("playerFacing[(size_t)i]=futbolnova::facingYawFromVelocity(mx,mz,playerFacing[(size_t)i])" in engine,
+        "AI footballers must turn toward their movement direction")
+require("playerFacing[(size_t)controlledPlayer]=futbolnova::facingYawFromVelocity(playerX-controlledOldX,playerZ-controlledOldZ" in engine,
+        "controlled footballer must turn toward joystick movement")
+require("float yaw=playerFacing[(size_t)i]" in engine,
+        "renderer must use each player's own facing direction, not a fixed team-wide yaw")
+require("for(float &yaw:playerFacing)yaw=futbolnova::rotateFacingHalfTurn(yaw)" in engine,
+        "all players must rotate their facing direction when ends change at half-time")
+require((ROOT / "tools/test_player_motion_policy.cpp").is_file(),
+        "player facing and half-time rotation must have a host C++ regression test")
 require("std::array<V3,22> players" in engine, "native match must retain 22 player actors")
 require("void updateKeeper" in engine and "takeShot" in engine,
         "basic goalkeeper and opponent decision logic must remain connected")
