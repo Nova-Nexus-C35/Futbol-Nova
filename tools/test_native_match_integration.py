@@ -208,6 +208,14 @@ require("for(float &yaw:playerFacing)yaw=futbolnova::rotateFacingHalfTurn(yaw)" 
         "all players must rotate their facing direction when ends change at half-time")
 require((ROOT / "tools/test_player_motion_policy.cpp").is_file(),
         "player facing and half-time rotation must have a host C++ regression test")
+require("FixedStepClock.h" in engine and "fixedStepClock.advance(frameDt)" in engine,
+        "native match must use a bounded fixed-step simulation accumulator")
+require("update(futbolnova::FixedStepClock::stepSeconds)" in engine and "maxStepsPerFrame=4" in (ROOT / "native-android/app/src/main/cpp/FixedStepClock.h").read_text(encoding="utf-8"),
+        "match simulation must use stable 60 Hz steps with bounded catch-up")
+require("fixedStepClock.reset()" in engine and "if(paused)fixedStepClock.reset()" in engine,
+        "paused match must clear accumulated time and never jump forward on resume")
+require((ROOT / "tools/test_fixed_step_clock.cpp").is_file(),
+        "fixed-step accumulator must have a host C++ regression test")
 require("std::array<V3,22> players" in engine, "native match must retain 22 player actors")
 require("void updateKeeper" in engine and "takeShot" in engine,
         "basic goalkeeper and opponent decision logic must remain connected")
