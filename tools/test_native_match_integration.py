@@ -87,6 +87,21 @@ require("currentMatchSaved=false;" in activity,
         "each new match must be eligible for one final result record")
 
 
+
+statistics_header = ROOT / "native-android/app/src/main/cpp/MatchStatistics.h"
+statistics_test = ROOT / "tools/test_match_statistics.cpp"
+require(statistics_header.is_file() and statistics_test.is_file(),
+        "native match statistics accumulator and host regression test must exist")
+require("recordShot(" in engine and "recordPassAttempt(" in engine and "recordSave(" in engine,
+        "native gameplay events must update shots, pass attempts and goalkeeper saves")
+require("nativeGetMatchStat" in engine and "nativeGetMatchStat" in activity,
+        "team statistics must be exposed from C++ to Java through JNI")
+require("statisticsSnapshot()" in activity and '"statistics"' in (JAVA / "MatchHistoryStore.java").read_text(encoding="utf-8"),
+        "final match statistics must be persisted with the offline match history")
+require("statisticsSummary()" in activity and 'savedHome.optInt("shots",0)' in activity,
+        "match statistics must appear at halftime/fulltime and in recent match history")
+
+
 require("TeamSelectionPolicy.excludingId(" in activity,
         "pre-match UI must use the unit-tested team selection policy")
 require((ROOT / "native-android/app/src/test/java/com/nova/futbolnova/TeamSelectionPolicyTest.java").is_file(),
