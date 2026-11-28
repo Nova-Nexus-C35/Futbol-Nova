@@ -1,153 +1,171 @@
-# Fútbol Nova — investigación pública y plan FIFA-style 3D para Amistosos
+# Hoja de ruta técnica — Fútbol Nova nativo
 
-**Fecha:** 2026-11-28  
-**Rama:** `work/futbol-nova-completion-audit-2026-11-27`  
-**Base:** `60688c7e70b14b33a77c1520371b94d3ce8d6f5c`  
-**Objetivo:** llevar el amistoso offline 11v11 hacia una presentación y jugabilidad 3D de fútbol televisado, tomando FIFA/EA SPORTS FC como referencia de experiencia, sin copiar código o recursos propietarios.
+Este documento convierte la auditoría de 2026-11-27 en tareas verificables. El runtime oficial es Java 17 + C++17 + OpenGL ES 3.0. Unity y Godot no se utilizarán como motores de ejecución.
 
-## 1. Estado real del punto de partida
+## Convenciones de estado
 
-El runtime activo sigue siendo Android nativo: Java 17, C++17 y OpenGL ES 3.0. No se migra a Unity, Unreal, Godot ni a un motor web.
+- `implemented`: existe código conectado y una prueba lo verifica.
+- `prototype`: existe una primera implementación, aún incompleta.
+- `planned`: no existe implementación funcional.
+- `blocked`: depende de una decisión, recurso o sistema anterior.
 
-La revisión de `native_engine.cpp` confirma:
-- 22 actores y dos equipos de 11; porteros, movimiento, pases, tiros, balón, goles, reinicios, marcador y reloj ya tienen una primera implementación.
-- El estadio, el campo y los jugadores se dibujan con mallas procedurales.
-- El jugador se compone actualmente de varias esferas escaladas; no existe todavía malla humana esquelética, skinning ni biblioteca de clips.
-- El shader actual aplica color plano; todavía no hay materiales PBR, mapas de textura, sombras reales ni iluminación de estadio avanzada.
-- La cámara anterior estaba pegada detrás del jugador controlado. No ofrecía el encuadre de retransmisión amplio que caracteriza a un partido de fútbol televisado.
+No cambiar el estado a `implemented` por crear una pantalla, un JSON o una descripción.
 
-Por tanto, la compilación previa no debe describirse como una experiencia equivalente a FIFA. Es una base de simulación 3D en evolución.
+## P0 — Base estable
 
-## 2. Primera mejora iniciada en esta rama
+- [x] Integrar perfiles personalizados por ID estable y `club_id`, conservando las preferencias confirmadas. Anier (`NOVA-PLAYER-0035`) pertenece a Albor Madrid (`FN-ESP-REAL-MADRID`) y Máximo (`NOVA-PLAYER-0036`) a Litoral Barcelona (`FN-ESP-BARCELONA`); ambos tienen preferencia nacional CUB y afiliación histórica de exhibición Nova C35. `validate_native_data.py` verifica ID, club activo, nombre canónico, club original y preferencia; `CanonicalDataRepository` aplica perfiles por ID. No asignarlos por nombre/nacionalidad/preferencia solamente.
+- [x] Configurar el amistoso predeterminado como Nova C35 (`FN-NOVA-C35`) vs FC Río de Argenti (`FN-NOVA-RDA`): ambos rosters de exhibición contienen 22 jugadores y están habilitados en el runtime nativo. La pareja Albor Madrid vs Litoral Barcelona queda pendiente como trabajo separado hasta completar sus plantillas españolas de 22 jugadores; no sustituirla silenciosamente ni alterar los clubes activos de Anier y Máximo.
+- [x] Definir el contrato de atributos entre JSON, Java y C++ y comprobar las seis estadísticas de portero. `data/native_runtime_manifest.json` declara las claves y el orden JNI; Java resuelve por `attribute_keys` y C++ aplica los seis valores al comportamiento del portero.
+- [x] Mantener los catálogos de habilidades/técnicas claramente identificados como no integrados en la UI; el botón `REGATE BÁSICO` ejecuta solo un empuje genérico de balón y no activa IDs del catálogo. La integración de habilidades individuales sigue pendiente.
 
-Se sustituyó la cámara cercana al hombro por una cámara lateral elevada de retransmisión:
-- mira a una combinación del balón y el jugador controlado;
-- se sitúa al costado del campo, elevada, con perspectiva 3D;
-- interpola la posición y el punto de enfoque para evitar saltos bruscos;
-- reinicia su estado al inicializar un nuevo amistoso.
 
-La prueba estática de integración exige que el renderer use esta cámara suavizada. La cámara no reemplaza la prueba visual en un teléfono: el encuadre, el tamaño de los futbolistas y la tasa de fotogramas deben verificarse con la APK.
 
-### Primera iteración de futbolistas articulados (2026-11-28)
+- [ ] Validación estricta de todos los catálogos canónicos.
+- [x] Selector Android filtra el equipo ya elegido en el lado contrario y aplica el ID estable del candidato seleccionado; verificación estática en `tools/test_native_match_integration.py`.
+- [x] Pruebas JVM JUnit de selección de dos equipos distintos en TeamSelectionPolicyTest.
+- [x] Verificación estática de atributos y perfiles personalizados por ID estable mediante `tools/validate_native_data.py` y `tools/test_native_match_integration.py`.
+- [ ] Prueba instrumentada que compruebe los valores de perfil en el runtime nativo durante un partido.
+- [ ] Pruebas de reloj, pausa, descanso y segundo tiempo.
+- [ ] Pruebas de gol, reinicio y cambio de lado.
+- [ ] Pruebas de colisión con jugadores, porteros, postes y larguero.
+- [x] Pausa del simulador y del refresco del marcador al salir de primer plano; reanudación solo durante los tiempos activos, nunca durante descanso/final ni cuando el usuario pausó manualmente. `MatchLifecyclePolicy` y JUnit cubren los cuatro estados.
+- [x] Pruebas JVM JUnit para primer tiempo, descanso, segundo tiempo, final y pausa manual.
+- [ ] Prueba instrumentada Android de pausa/resume y recuperación de contexto OpenGL.
+- [x] Compilación CI ARM64 y registro del artefacto; run #46135038332 pasó y publicó `futbol-nova-native-android-arm64` (3,521,833 bytes).
 
-Se reemplazó el dibujo de brazos y piernas como óvalos independientes por segmentos articulados entre puntos de hombro, codo, muñeca, cadera, rodilla y tobillo. Cada segmento se orienta en 3D entre sus articulaciones. El torso y los pantalones usan mallas low-poly propias con silueta diferenciada; cabeza, cuello, medias y botas completan el cuerpo. Las proporciones se ajustan con altura y atributos del jugador.
+## P1 — Reglas del fútbol
 
-- Cada uno de los 22 futbolistas mantiene fase y mezcla de movimiento independientes.
-- La velocidad se estima a partir del desplazamiento real entre fotogramas; esa velocidad controla la intensidad de la zancada.
-- Las piernas alternan el paso y los brazos realizan contrabalanceo; el movimiento se detiene cuando el partido está pausado.
-- Se conserva la celebración y la apariencia diferenciada de los porteros.
-- La prueba estática comprueba la presencia de articulaciones y la conexión de animación con los 22 actores.
+- [x] Reinicios básicos por salida: saque de banda, córner y saque de meta; se determina el equipo beneficiado según el último toque, se detiene el reloj durante la preparación y el marcador identifica el reinicio.
+- [ ] Completar saque inicial formal, tiros libres, barrera, penaltis y reinicios con control manual.
+- [ ] Fuera de juego con posición, participación e interferencia.
+- [ ] Faltas y ventaja.
+- [ ] Tarjetas amarilla/roja y expulsiones.
+- [ ] Árbitro con posicionamiento y señales.
+- [ ] Sustituciones y banquillo.
+- [ ] Estadísticas de partido y por futbolista.
 
-**Límite de esta iteración:** es un humanoide procedural low-poly con articulaciones y mallas de cuerpo propias; todavía no es un modelo humano de alta fidelidad con malla skinned, huesos importados, texturas ni clips mocap. El siguiente paso es añadir un pipeline glTF/GLB con un modelo humano original o con licencia verificada y animaciones de fútbol, manteniendo el fallback procedural para dispositivos de menor capacidad.
+## P1 — Simulación e IA
 
-## 3. Repositorios públicos inspeccionados
+- [ ] Formaciones configurables.
+- [ ] Roles y responsabilidades por posición.
+- [ ] Fases: posesión, transición ofensiva, transición defensiva y defensa organizada.
+- [ ] Presión, cobertura, marcaje, desmarque y apoyo.
+- [ ] Decisión contextual de pase, conducción, tiro y despeje.
+- [ ] Dificultad sin bonificaciones injustas.
+- [ ] Fatiga, resistencia y sustitución por rendimiento.
+- [ ] Portero con anticipación, blocaje, rechace y despeje contextual.
 
-| Repositorio | Código/áreas inspeccionadas | Licencia comprobada | Aprendizaje para Fútbol Nova | Decisión |
-|---|---|---|---|---|
-| [awest813/League-Soccer](https://github.com/awest813/League-Soccer) | `src/onthepitch/ballphysics.cpp`, `teamAIcontroller.cpp`, `referee.cpp`, `player/humanoid/humanoid.cpp`, cámara y README | Apache-2.0; también se leyó el archivo raíz LICENSE | Física del balón separada (gravedad, arrastre, fricción, rebote, viento), IA táctica de equipo, autoridad arbitral y humanoide animado por estados/transiciones | Referencia técnica principal. No se porta el motor completo ni sus dependencias de escritorio. Esta rama no copia su código. Si se reutiliza una parte en el futuro, conservar LICENSE, avisos de copyright, NOTICE y atribución Apache-2.0; revisar además las licencias individuales de datos y medios. |
-| [google-research/football](https://github.com/google-research/football) | README, interfaz de juego, acciones humanas/agentes, escenarios y simulación | Repositorio público de investigación; revisar archivo de licencia y dependencias antes de reutilizar cualquier archivo | Escenarios reproducibles, acciones de jugador controlado y agentes, entrenamiento/evaluación de IA | Referencia para pruebas y experimentación de IA; no incorporar Python, TensorFlow ni entrenamiento remoto al runtime Android. |
-| [modelence/open-soccer](https://github.com/modelence/open-soccer) | README, `src/client/game/engine.ts`, `render.ts`, `projection.ts`, `math.ts`, `constants.ts` | GitHub API devuelve `license: null`; sin permiso de reutilización confirmado | Cámara tipo retransmisión, seguimiento suave, pase/tiro cargados, cambio de jugador, jockey/contención y separación motor/render/UI | Solo ideas generales y análisis de comportamiento. No copiar código, datos, equipos ni recursos. Su Canvas pseudo-3D no sustituye el renderer 3D nativo. |
-| [Donaure/FC (PhysicsFC)](https://github.com/Donaure/FC) | README, controlador humanoide, dribble/trap/kick, retargeting y dependencias | Metadatos `NOASSERTION`; no tratar como licencia permisiva | Control físico del cuerpo y transiciones entre habilidades: moverse, conducir, recibir y patear | No integrar: requiere Isaac Gym, CUDA, PyTorch, checkpoints externos y datos de movimiento con licencia propia. Sirve como referencia académica, no como dependencia móvil. |
-| [berabera54152-cell/3D-Soccer-Game-Engine](https://github.com/berabera54152-cell/3D-Soccer-Game-Engine) | README, estructura Unity/JavaScript y módulos de física/control/IA descritos | README indica MIT; verificar archivo LICENSE exacto antes de copiar cualquier parte | Separación de física de balón, control de jugador y máquina de estados de IA | Referencia secundaria. Su tecnología y prototipo no justifican sustituir Java/C++/OpenGL ES. No se copia código en esta rama. |
-| [kendrekaran/striker-3d](https://github.com/kendrekaran/striker-3d) | README y pipeline descrito para personaje GLB, rig y AnimationMixer | README atribuye el personaje a Quaternius y enlaza su licencia CC0; cada asset conserva su licencia propia | Pipeline de personaje GLB riggeado, animaciones por esqueleto y fallback procedural; el alcance 7v7 reduce el coste de IA | Referencia para diseñar el futuro pipeline de modelos. No copiar su código Three.js ni asumir que el juego completo o todos sus assets son CC0. |
-| [gameplay3d/gameplay](https://github.com/gameplay3d/gameplay) | README y árbol de clases C++ (Camera, Animation, AI, geometría) | La API de GitHub no devolvió una licencia identificable en esta revisión | Cámara, animación y componentes 3D reutilizables como conceptos | No importar el framework; licencia por confirmar y superficie de integración demasiado grande. |
+## P2 — Animación y presentación
 
-### Repositorios descartados o limitados
+- [ ] Esqueleto y modelos humanos originales.
+- [ ] Equipaciones y variación visual por equipo.
+- [ ] Animaciones locomotoras y deportivas.
+- [ ] Transiciones de animación y prevención de deslizamiento.
+- [ ] Estadios y elementos de ambiente.
+- [ ] Cámaras seleccionables.
+- [ ] Audio ambiental y efectos.
+- [ ] Presets gráficos y medición de FPS/memoria.
 
-- [cheapsnack/basicfootball](https://github.com/cheapsnack/basicfootball): React Three Fiber/Rapier, además declara “All rights reserved”; solo lectura conceptual, sin copiar.
-- [aliyavuzz/Godotball](https://github.com/aliyavuzz/Godotball): port Godot de GameplayFootball; no encaja con el runtime nativo elegido y no se reutiliza código sin licencia confirmada.
-- [blurz17/blurz-native-football-](https://github.com/blurz17/blurz-native-football-): apareció en un resultado de búsqueda como proyecto Android/OpenGL ES, pero la API de GitHub devolvió 404 al verificar el repositorio. Se excluye hasta que pueda comprobarse su existencia, archivos y licencia.
-- [Colhodm/FIFA](https://github.com/Colhodm/FIFA): referencia de simulación desacoplada y snapshots deterministas; revisar licencia y dependencias antes de reutilizar código.
-- [A3zooz/football](https://github.com/A3zooz/football): ejemplo antiguo de OpenGL/penaltis, orientado a escritorio y con dependencias antiguas; no es base del juego Android.
+## P3 — Guardado y modos
 
-## 4. Arquitectura objetivo del amistoso 3D
+- [x] Historial offline de los últimos 50 amistosos finalizados, con IDs de clubes, marcador, estadio, duración y fecha; se guarda al finalizar y aparece en Inicio (`MatchHistoryStore`).
+- [ ] Guardado local versionado de estado de partido/carrera y recuperación tras cerrar la aplicación.
+- [ ] Carga y validación de partidas.
+- [ ] Calendario y clasificación.
+- [ ] Ligas y copas.
+- [ ] Manager: plantilla, fichajes, economía, contratos, entrenamiento y temporadas.
+- [ ] Leyenda: carrera individual y progreso.
+- [ ] Migraciones de datos guardados entre versiones.
 
-La simulación debe seguir independiente de la representación para poder probarla en host y reproducir errores:
+## P4 — Online
 
-1. **Match Simulation (C++17):** estado determinista, paso fijo, reloj, marcador, posesión, eventos y snapshots.
-2. **Ball Physics:** gravedad, arrastre, fricción de césped, rebote, efecto/rotación, contactos continuos y respuesta de postes/travesaño.
-3. **Player Controller:** aceleración, frenado, giro, equilibrio, velocidad, resistencia, pie dominante y control del balón.
-4. **Animation System:** estados locomotores y de fútbol; blending y retargeting por esqueleto.
-5. **Team AI:** forma colectiva, anchura/profundidad, cobertura, presión, repliegue, desmarques, apoyo y selección de receptor.
-6. **Rules & Referee:** faltas, ventaja, tarjetas, fuera de juego, saques, penaltis, sustituciones y fases.
-7. **Renderer OpenGL ES 3.0:** modelos glTF/GLB, skinning GPU con fallback CPU, materiales, texturas, iluminación, sombras escalables, redes y público.
-8. **Broadcast Camera:** cámara principal televisiva, seguimiento suave del balón, encuadre de jugada, zoom contextual y cortes a balón parado/repetición.
-9. **Android Input/HUD:** joystick, sprint, pase corto/largo/filtrado, tiro cargado, centro, regate, presión, entrada y cambio de jugador.
+- [ ] Definir protocolo y autoridad de simulación.
+- [ ] Salas y emparejamiento.
+- [ ] Sincronización y tolerancia a latencia.
+- [ ] Reconexión y abandono.
+- [ ] Seguridad y validación de acciones.
+- [ ] Pruebas multijugador antes de publicar el módulo.
 
-El runtime sigue offline-first y el paquete base conserva el amistoso local. La complejidad visual debe escalar según GPU, memoria y tamaño de pantalla; el teléfono no debe necesitar descargar gigabytes para iniciar un partido.
+## Reglas de integración en GitHub
 
-## 5. Orden de implementación
+1. Todo cambio se realiza en una rama de trabajo descriptiva.
+2. Antes de editar un archivo existente, leer su versión actual y conservar su SHA.
+3. Guardar cada dato en su ubicación canónica:
+   - Datos deportivos y manifiestos: `data/`.
+   - Código Android Java: `native-android/app/src/main/java/`.
+   - Código C++/OpenGL/JNI: `native-android/app/src/main/cpp/`.
+   - Pruebas y validadores: `tools/` o la carpeta de pruebas correspondiente.
+   - Documentación técnica y decisiones: `docs/`.
+   - Compilación y automatización: `.github/workflows/`.
+4. No duplicar datos canónicos en assets o catálogos alternativos; el empaquetado debe consumir `data/`.
+5. No sobrescribir ni borrar la referencia histórica; cualquier depuración requiere verificar dependencias y conservar trazabilidad.
+6. Cada cambio debe tener un commit con mensaje que describa la función o corrección.
+7. Ejecutar validación de datos y compilación CI después de cambios de código/datos.
+8. No declarar una función terminada hasta tener pruebas y evidencia.
+9. No afirmar que una APK fue probada en teléfono si solo se compiló en GitHub Actions.
+10. Mantener README, manifiesto y esta hoja de ruta sincronizados con el estado real.
 
-### Fase A — Cámara y legibilidad del partido
-- [x] Cámara lateral elevada con seguimiento suavizado en esta rama.
-- [ ] Ajustar zoom/encuadre en proporciones de pantalla reales y ambos tiempos.
-- [x] Orientación individual de 22 futbolistas hacia su desplazamiento; porteros miran al balón y los ángulos cambian al invertir campos.
-- [ ] Añadir presets de cámara: retransmisión, amplia y cercana.
-- [ ] Validar FPS y legibilidad de jugadores en Android ARM64.
+## Fuente de verdad
 
-### Fase B — Jugadores humanos y animaciones
-- [x] Primera estructura procedural articulada con hombro/codo/muñeca y cadera/rodilla/tobillo; fase de movimiento por futbolista.
-- [x] Mallas low-poly propias para torso y pantalón, en lugar de una única silueta esférica.
-- [ ] Definir esqueleto humano estándar y contrato de retargeting para modelos importados.
-- [ ] Añadir cargador glTF 2.0/GLB y materiales de equipación.
-- [x] Leer paletas de camiseta, ribete, pantalón, medias y portero desde el catálogo canónico de los clubes de exhibición (la camiseta local RDA conserva estado provisional).
-- [ ] Skinning GPU con fallback CPU según capacidades GLES.
-- [ ] Clips originales: idle, caminar, trotar, sprint, frenar, girar, primer toque, conducción, pase, tiro, cabeceo, entrada, caída, levantarse, portero y celebración.
-- [ ] Sustituir progresivamente los actores de esferas por modelos humanos, manteniendo fallback procedural para errores/capacidad baja.
+- Código y datos: este repositorio GitHub.
+- Contrato del runtime: `data/native_runtime_manifest.json`.
+- Estado y tareas: este documento y `docs/REFERENCE_COMPLETION_AUDIT.md`.
+- Compilación: `.github/workflows/futbol-nova-native-android.yml`.
 
-### Fase C — Sensación de juego
-- [ ] Simulación con paso fijo y semilla reproducible.
-- [ ] Física de balón con parámetros calibrables y pruebas de conservación/estabilidad.
-- [ ] Control contextual: conducción, protección, primer toque, pase/tiro cargados, cambios de dirección y tackles.
-- [ ] IA táctica con roles y decisiones separadas del renderer.
-- [ ] Pruebas headless de partidos completos y escenarios de gol, rebote, atajada, fuera y reinicios.
 
-### Fase D — Estadio y presentación
-- [ ] Materiales/texturas de césped y líneas, iluminación diurna/nocturna y sombras escalables.
-- [ ] Gradas con público de bajo coste, vallas, túnel, banquillos, redes y elementos originales de los estadios NOVA.
-- [ ] HUD de retransmisión, nombres/dorsales, eventos, energía y estadísticas.
-- [ ] Repeticiones y cámaras de balón parado.
+## Integración nativa — 2026-11-28
 
-### Fase E — Validación
-- [x] CI C++ host + pruebas JVM + validación de datos + APK ARM64 para el estado actual de esta rama; mantener CI obligatorio después de cada cambio.
-- [ ] Instalación física en Android ARM64.
-- [ ] Completar un amistoso de dos tiempos con ambos equipos controlables/IA, pausa, gol, reinicios y revancha.
-- [ ] Medir FPS, memoria, temperatura y consumo; documentar teléfono y versión Android.
+- [x] Amistoso rápido Nova C35 vs FC Río de Argenti, con dos rosters de 22 jugadores únicos cargados en los slots nativos 0–10 y 11–21.
+- [x] Al cambiar el equipo local, el estadio se obtiene de la ficha canónica del club; Nova C35 selecciona Estadio del Fénix (`nova_c35`).
+- [x] La paleta de gradas, cubierta y acentos del estadio local se envía por JNI y se aplica al render OpenGL ES 3.0.
+- [x] Añadir verificación estática de integración para los dos rosters, estadio, conexión de controles táctiles, IA básica y transiciones de gol/tiempo.
+- [ ] Ejecutar una prueba completa en teléfono Android ARM64; CI y verificación estática no sustituyen esta prueba.
+- [ ] Completar reglas: saques, banda, córner, saque de meta, faltas, ventaja, tarjetas, penaltis, fuera de juego y árbitro.
+- [ ] Ampliar IA táctica y porteros más allá de las heurísticas actuales.
+- [ ] Completar modelos, equipaciones originales, animaciones, estadios con activos finales y cámaras.
 
-## 6. Reglas de reutilización y derechos
+La comprobación `tools/test_native_match_integration.py` es un contrato estático de conexiones del código; no simula un partido ni acredita que todas las reglas estén implementadas.
 
-- La visibilidad pública de GitHub no equivale a una licencia.
-- No copiar código de repositorios con `license: null`, `NOASSERTION` o licencia no confirmada.
-- La licencia de código no cubre automáticamente animaciones, texturas, uniformes, escudos, rostros, audio, fuentes de datos ni dependencias.
-- No usar recursos, marcas, jugadores, comentarios, UI exacta ni código propietario de FIFA/EA SPORTS FC.
-- Mantener la identidad visual y los recursos originales NOVA.
-- Toda reutilización Apache-2.0 o MIT debe registrar la ruta, el copyright, licencia y avisos exigidos en el repositorio.
+## Contrato de perfiles y porteros — 2026-11-28
 
-## 7. Criterio de éxito del primer modo
+- La fuente de atributos es `attribute_keys` de los rosters canónicos; Java resuelve cada valor por nombre de clave y valida que todos los archivos compartan el mismo orden.
+- Los perfiles personalizados se buscan por ID estable. La afiliación activa usa `club_id`; la afiliación histórica usa `original_club_id`; la preferencia nacional permanece como metadato.
+- El manifiesto define las seis claves de portero: `dive`, `hand`, `kick`, `ref`, `gkspd`, `gkpos`.
+- JNI transmite los seis valores a C++ junto con el perfil general.
+- El motor usa reflejos para la ventana de reacción, salto para alcance/duración, velocidad y posicionamiento para el desplazamiento, blocaje para suavizar el rebote y saque para la potencia de despeje.
+- Validación CI #46135038332: PASS en datos canónicos, contrato estático, JUnit, build Android y verificación ARM64. Pendiente la prueba instrumentada en dispositivo.
 
-Amistosos no se declara terminado por mostrar 22 figuras o compilar la APK. Debe permitir seleccionar dos plantillas válidas, entrar a un estadio 3D reconocible, controlar futbolistas con respuesta inmediata, jugar contra una IA funcional, marcar goles, ejecutar reglas y reinicios, completar ambos tiempos y volver a jugar sin conexión en un Android real.
+### Catálogos de habilidades — estado explícito
 
-**Estado de esta entrega:** cámara de retransmisión y primera iteración de futbolistas procedurales articulados implementadas en código con pruebas estáticas. Aún no hay modelos humanos skinned de alta fidelidad, animaciones importadas, gráficos equivalentes a FIFA ni validación física/visual en teléfono.
+El catálogo se muestra como `habilidades catalogadas (no integradas)` y `técnicas catalogadas (no integradas)`. El control se etiqueta `REGATE BÁSICO` y solo realiza un empuje genérico; no se presenta como una habilidad del catálogo. La conexión de habilidades individuales a acciones reales sigue pendiente.
 
-## 8. Segunda mejora implementada — orientación individual y equipaciones de club
 
-La iteración posterior de esta rama mejora la lectura del movimiento y la identidad de cada equipo:
 
-- Cada uno de los 22 actores conserva su propio ángulo de orientación. Los futbolistas de campo giran hacia el vector real de desplazamiento, en lugar de mirar siempre hacia el mismo extremo del estadio.
-- Los porteros orientan el cuerpo hacia la posición del balón.
-- Al comenzar el segundo tiempo, todos los jugadores giran 180 grados junto con el cambio de campo.
-- El renderer ya no fuerza un único color rojo/azul por equipo: recibe los colores de camiseta, ribetes, pantalón, medias y portero desde la ficha canónica del club.
-- La equipación de Nova C35 usa su propuesta azul marino/cian y su color de portero amarillo.
-- FC Río de Argenti usa el azul río/plata y su color de portero ámbar. Su camiseta local todavía toma el color azul del estadio como fallback porque el registro conserva una imagen de referencia externa pendiente de cotejo visual. Esta paleta se mantiene marcada como provisional; no se afirma que sea la equipación final aprobada.
-- Se añadieron pruebas C++ independientes para orientación, movimiento cardinal y giro de medio tiempo; el workflow Android las ejecuta con `-Wall -Wextra -Werror`. La prueba estática también comprueba la conexión de kits por Java/JNI al renderer.
+### Historial offline de amistosos — 2026-11-28
 
-### Repositorios públicos adicionales evaluados
+- `MatchHistoryStore` persiste en `SharedPreferences` los resultados finalizados; mantiene como máximo 50 registros y conserva IDs estables de clubes/estadio, nombres de presentación, marcador, minutos por tiempo y marca temporal.
+- `MainActivity` guarda una sola vez al mostrar el final del partido y muestra los cinco resultados más recientes en Inicio.
+- La validación estática de integración comprueba el almacenamiento, límite, escritura al final y lectura de historial.
+- Esto no sustituye un guardado completo de partido/carrera ni permite reanudar una partida interrumpida.
 
-| Repositorio | Licencia comprobada | Aporte evaluado | Decisión |
-|---|---|---|---|
-| [the3deer/android-3D-model-viewer](https://github.com/the3deer/android-3D-model-viewer) y [the3deer/android-3D-engine](https://github.com/the3deer/android-3D-engine) | MIT en el visor y motor; el visor declara JglTF MIT | Android API 26+, OpenGL ES 2/3, loaders modulares, glTF, skinning, animación, iluminación y estructuras PBR | Referencia de arquitectura y compatibilidad móvil. No se importa el motor entero: Fútbol Nova conserva su runtime propio Java/C++/OpenGL ES y evita duplicar escena, UI y render. |
-| [jkuhlmann/cgltf](https://github.com/jkuhlmann/cgltf) | MIT | Parser/writer glTF 2.0 de un solo archivo, C99; cabecera v1.15 revisada | Candidato preferido para el primer cargador GLB nativo ligero, pendiente de integrar y probar en NDK. |
-| [guillaumeblanc/ozz-animation](https://github.com/guillaumeblanc/ozz-animation) | MIT (LICENSE.md revisado) | Runtime C++ de reproducción, muestreo y mezcla de animaciones esqueléticas, con conversores offline desde glTF y otros formatos | Candidato para una fase posterior si el tamaño, el tiempo de compilación y el consumo Android son aceptables; no se añade aún como dependencia. |
-| [KhronosGroup/glTF-Sample-Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) | Licencia definida por cada modelo; varias muestras declaran CC BY 4.0 | Modelos de prueba para validar importación, materiales y animación | Usar solo activos concretos tras comprobar el README y la licencia individual. No asumir una licencia única para todo el repositorio. |
 
-**Siguiente bloque de trabajo visual:** integrar el parser glTF/GLB elegido, establecer el esqueleto humano NOVA y el contrato de skinning, añadir un modelo de prueba con licencia verificable y clips originales de idle/carrera/pase/tiro. Mantener el humanoide procedural como fallback mientras el pipeline no haya superado pruebas de carga, animación, memoria y FPS en Android.
+### Reinicios básicos de balón fuera — 2026-11-28
+
+- El motor registra el último equipo que tocó el balón.
+- Una salida por banda asigna saque al equipo contrario.
+- Una salida por línea de meta distingue córner (último toque del defensor) y saque de meta (último toque del atacante), teniendo en cuenta qué portería defiende cada equipo tras el descanso.
+- El reloj de partido se detiene mientras se prepara el reinicio. El equipo local recupera el control del jugador más cercano; el equipo visitante ejecuta una salida automática básica.
+- El marcador muestra `SAQUE DE BANDA`, `CÓRNER` o `SAQUE DE META` durante la preparación.
+- La prueba estática `tools/test_native_match_integration.py`, JUnit, test host C++ (`tools/test_match_restart_policy.cpp`), build Android y verificación ARM64 pasaron en CI run `46186939814` (commit `6ae22cee178fbca41d6cf72b5e48723fcabae959`); artefacto ARM64 de 3.525.990 bytes. Faltan pruebas instrumentadas de trayectorias y decisión arbitral en dispositivo.
+
+
+## Estadísticas iniciales del amistoso — 2026-11-28
+
+- Se incorpora un acumulador C++ determinista por equipo para tiros, tiros a puerta, goles, paradas de portero y pases intentados.
+- Los contadores se reinician al iniciar un nuevo amistoso, registran eventos de tiro/pase/contacto con portero y se consultan desde Java por JNI.
+- El descanso y el final muestran el resumen estadístico del encuentro.
+- La suite host `tools/test_match_statistics.cpp` comprueba aislamiento entre equipos, reinicio, tiros a puerta/fuera, goles, paradas y pases intentados.
+- Alcance parcial: todavía no se cuentan pases completados, posesión, faltas, tarjetas, entradas, distancia ni estadísticas individuales. Las paradas se registran cuando un tiro marcado a puerta colisiona con el portero; requiere prueba física en Android.
+- No se declara validado hasta que el workflow termine y el APK se pruebe en dispositivo.
+
+- Los cinco contadores iniciales también se guardan dentro de cada resultado final del historial offline y se muestran en la lista de amistosos recientes.
