@@ -50,6 +50,7 @@ Pendiente de completar y probar: modelos humanos y animaciones, porteros avanzad
 
 - [Auditoría de finalización](docs/REFERENCE_COMPLETION_AUDIT.md): funcionalidades verificadas, brechas y riesgos técnicos.
 - [Hoja de ruta de juego nativo](docs/NATIVE_GAMEPLAY_ROADMAP.md): tareas ordenadas por prioridad y criterios de aceptación.
+- [Investigación y plan FIFA-style 3D de Amistosos](docs/FIFA_STYLE_FRIENDLY_3D_RESEARCH_2026-11-28.md): repositorios públicos revisados, licencias, cámara de retransmisión y fases de evolución visual/jugable.
 - [Auditoría de jugadores, ligas y selecciones](docs/CUSTOM_PLAYERS_LEAGUES_NATIONAL_TEAMS_AUDIT_2026-11-27.md): perfiles personalizados, cuatro clubes originales, 100 ligas catalogadas y 211 asociaciones nacionales.
 - Validación de datos: `python3 tools/validate_native_data.py` (fuentes JSON, IDs, plantillas, atributos y política de motor nativo).
 
