@@ -52,6 +52,11 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp tools/test_fixed_step_clock.cpp -o "$RUNNER_TEMP/test_fixed_step_clock"
           "$RUNNER_TEMP/test_fixed_step_clock"
+      - name: Test glTF 2.0 asset parser (host C++)
+        shell: bash
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp -I native-android/app/src/main/cpp/third_party/cgltf tools/test_gltf_asset_pipeline.cpp native-android/app/src/main/cpp/third_party/cgltf/cgltf_impl.cpp -o "$RUNNER_TEMP/test_gltf_asset_pipeline"
+          "$RUNNER_TEMP/test_gltf_asset_pipeline"
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
