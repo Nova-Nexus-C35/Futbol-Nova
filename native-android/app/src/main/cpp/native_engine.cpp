@@ -10,6 +10,7 @@
 #include <mutex>
 #include "MatchRestartPolicy.h"
 #include "MatchStatistics.h"
+#include "PlayerMotionPolicy.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"FutbolNova",__VA_ARGS__)
 namespace {
@@ -41,6 +42,7 @@ std::array<float,22> playerMotion{};
 std::array<float,22> playerAnimationPhase{};
 bool renderAnimationReady=false;
 std::array<V3,22> players{};
+std::array<float,22> playerFacing{};
 std::array<float,22> playerHeight{};
 std::array<float,22> playerPace{};
 std::array<float,22> playerDribbling{};
@@ -169,6 +171,7 @@ void setupTeams(){
  const V3 formation[11]={{0,0,-45},{22,0,-30},{8,0,-32},{-8,0,-32},{-22,0,-30},{0,0,-10},{15,0,-8},{-15,0,-8},{22,0,18},{0,0,24},{-22,0,18}};
  for(int i=0;i<22;i++){playerHeight[i]=175.0f;playerPace[i]=72.0f;playerDribbling[i]=70.0f;playerDefending[i]=70.0f;playerOverall[i]=70;}
  for(int i=0;i<11;i++){players[i]=formation[i];players[11+i]={formation[i].x,0,-formation[i].z};}
+ for(int i=0;i<22;i++)playerFacing[(size_t)i]=(i<11?(homeDefendsNegative?3.1415926f:0.0f):(homeDefendsNegative?0.0f:3.1415926f));
  players[0]={0,0,-49.5f}; players[11]={0,0,49.5f}; keepers={};
 }
 void resetKickoffPositions(){
@@ -178,6 +181,8 @@ void resetKickoffPositions(){
   if(!homeDefendsNegative){home.z=-home.z;away.z=-away.z;}
   players[(size_t)i]=home;
   players[(size_t)(11+i)]=away;
+  playerFacing[(size_t)i]=homeDefendsNegative?3.1415926f:0.0f;
+  playerFacing[(size_t)(11+i)]=homeDefendsNegative?0.0f:3.1415926f;
  }
  players[0]={0,0,homeDefendsNegative?-49.5f:49.5f};
  players[11]={0,0,homeDefendsNegative?49.5f:-49.5f};
@@ -191,7 +196,7 @@ void resetKickoffPositions(){
 
 void movePlayerToward(int slot,float tx,float tz,float speed,float dt){
  V3 &p=players[(size_t)slot];float dx=tx-p.x,dz=tz-p.z,d=std::sqrt(dx*dx+dz*dz);
- if(d>.001f){float step=std::min(d,speed*dt);p.x+=dx/d*step;p.z+=dz/d*step;}
+ if(d>.001f){float step=std::min(d,speed*dt);float mx=dx/d*step,mz=dz/d*step;p.x+=mx;p.z+=mz;playerFacing[(size_t)slot]=futbolnova::facingYawFromVelocity(mx,mz,playerFacing[(size_t)slot]);}
 }
 V3 kickoffTarget(int slot){
  const V3 formation[11]={{0,0,-45},{22,0,-30},{8,0,-32},{-8,0,-32},{-22,0,-30},{0,0,-10},{15,0,-8},{-15,0,-8},{22,0,18},{0,0,24},{-22,0,18}};
@@ -400,9 +405,11 @@ void update(float dt){
  if(goalSequencePhase!=0){updateGoalSequence(dt);return;}
  ballReleaseTimer=std::max(0.0f,ballReleaseTimer-dt);
  float controlledPace=std::clamp(playerPace[(size_t)controlledPlayer]/75.0f,.75f,1.30f);
+ float controlledOldX=playerX,controlledOldZ=playerZ;
  playerX=std::clamp(playerX+stickX*dt*8.0f*controlledPace,-32.0f,32.0f);
  playerZ=std::clamp(playerZ-stickY*dt*8.0f*controlledPace,-50.0f,50.0f);
- if(std::abs(stickX)+std::abs(stickY)>.08f)playerYaw=std::atan2(stickX,stickY);
+ playerFacing[(size_t)controlledPlayer]=futbolnova::facingYawFromVelocity(playerX-controlledOldX,playerZ-controlledOldZ,playerFacing[(size_t)controlledPlayer]);
+ playerYaw=playerFacing[(size_t)controlledPlayer];
  players[(size_t)controlledPlayer]={playerX,0,playerZ};
  const V3 formation[11]={{0,0,-45},{22,0,-30},{8,0,-32},{-8,0,-32},{-22,0,-30},{0,0,-10},{15,0,-8},{-15,0,-8},{22,0,18},{0,0,24},{-22,0,18}};
  int nearestHome=-1,nearestAway=-1;float homeDistance=1.0e9f,awayDistance=1.0e9f;
@@ -420,7 +427,7 @@ void update(float dt){
   float dx=tx-players[(size_t)i].x,dz=tz-players[(size_t)i].z;
   float d=std::sqrt(dx*dx+dz*dz);
   float speed=(2.0f+playerPace[(size_t)i]*.025f)*(pressure&&i<11?1.65f:1.0f);
-  if(d>.08f){float step=std::min(d,speed*dt);players[(size_t)i].x+=dx/d*step;players[(size_t)i].z+=dz/d*step;}
+  if(d>.08f){float step=std::min(d,speed*dt);float mx=dx/d*step,mz=dz/d*step;players[(size_t)i].x+=mx;players[(size_t)i].z+=mz;playerFacing[(size_t)i]=futbolnova::facingYawFromVelocity(mx,mz,playerFacing[(size_t)i]);}
  }
  updateKeeper(0,dt);
  updateKeeper(1,dt);
@@ -682,7 +689,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFr
   }else playerMotion[(size_t)i]=0.0f;
   lastRenderedPlayerPositions[(size_t)i]=players[(size_t)i];
   if(!paused&&playerMotion[(size_t)i]>.025f)playerAnimationPhase[(size_t)i]+=dt*(5.0f+playerMotion[(size_t)i]*8.0f);
-  float yaw=i==controlledPlayer?playerYaw:(i<11?3.1415926f:0.0f);
+  float yaw=playerFacing[(size_t)i];
   drawPlayer(vp,players[(size_t)i],i<11,yaw,i,playerMotion[(size_t)i],playerAnimationPhase[(size_t)i]);
  }
  renderAnimationReady=true;
@@ -742,6 +749,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSw
  controlledPlayer=ranked[(size_t)((currentRank+1)%10)].second;
  playerX=players[(size_t)controlledPlayer].x;playerZ=players[(size_t)controlledPlayer].z;
  playerYaw=std::atan2(ballX-playerX,-(ballZ-playerZ));
+ playerFacing[(size_t)controlledPlayer]=playerYaw;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetMatchDurationMinutes(JNIEnv*,jclass,jint minutes){
  std::lock_guard<std::mutex> lock(stateMutex);halfDurationSeconds=(float)std::clamp((int)minutes,3,20)*60.0f;}
@@ -750,8 +758,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSt
  if(matchPhase!=1)return;
  homeDefendsNegative=false;restartType=0;restartTimer=0.0f;
  for(auto &player:players)player.z=-player.z;
+ for(float &yaw:playerFacing)yaw=futbolnova::rotateFacingHalfTurn(yaw);
  playerX=players[(size_t)controlledPlayer].x;playerZ=players[(size_t)controlledPlayer].z;
- playerYaw=3.1415926f-playerYaw;
+ playerYaw=futbolnova::rotateFacingHalfTurn(playerYaw);
+ playerFacing[(size_t)controlledPlayer]=playerYaw;
  ballX=0;ballY=.22f;ballZ=0;ballVX=ballVY=ballVZ=0;ballReleaseTimer=0;keepers={};
  matchSeconds=0;matchPhase=2;paused=false;
 }
