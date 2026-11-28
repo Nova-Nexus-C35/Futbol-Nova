@@ -21,6 +21,7 @@ float stickX=0,stickY=0; bool shoot=false,pass=false,skill=false,pressure=false;
 float ballX=0,ballZ=.72f,ballY=.22f,ballVX=0,ballVY=0,ballVZ=0,ballReleaseTimer=0.0f;
 float playerX=0,playerZ=0.0f,playerYaw=3.1415926f,matchTime=0,matchSeconds=0; int homeScore=0,awayScore=0; int controlledPlayer=9; float halfDurationSeconds=180.0f; int matchPhase=0; bool homeDefendsNegative=true;
 int goalSequencePhase=0; bool goalScoringHome=true; float goalSequenceTimer=0.0f;
+int restartType=0,restartTeam=0,lastTouchTeam=0; float restartTimer=0.0f,restartX=0.0f,restartZ=0.0f;
 Mesh fieldMesh{},lineMesh{},sphereMesh{},standMesh{},roofMesh{},stadiumAccentMesh{},goalMesh{};
 V3 stadiumSeatColor{.055f,.085f,.12f};
 V3 stadiumAccentColor{.0f,.81f,.91f};
@@ -269,7 +270,51 @@ void collideGoalFrame(){
   }
  }
 }
+void beginRestart(int type,int team,float x,float z){
+ restartType=type;restartTeam=team;restartTimer=0.0f;restartX=x;restartZ=z;
+ ballX=x;ballZ=z;ballY=.22f;ballVX=ballVY=ballVZ=0.0f;ballReleaseTimer=0.0f;
+ stickX=stickY=0.0f;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;
+}
+void updateRestart(float dt){
+ restartTimer+=dt;
+ if(restartTimer<.85f)return;
+ const int team=restartTeam;
+ const int first=team==0?1:12,last=team==0?10:21;
+ const float attackDirection=team==0?(homeDefendsNegative?1.0f:-1.0f):(homeDefendsNegative?-1.0f:1.0f);
+ float x=restartX,z=restartZ;
+ if(restartType==1){
+  x=std::copysign(33.3f,restartX==0.0f?1.0f:restartX);
+  z=std::clamp(restartZ,-51.0f,51.0f);
+ }else if(restartType==2){
+  x=std::copysign(33.3f,restartX==0.0f?1.0f:restartX);
+  z=std::copysign(51.5f,restartZ);
+ }else if(restartType==3){
+  x=0.0f;
+  z=team==0?(homeDefendsNegative?-43.0f:43.0f):(homeDefendsNegative?43.0f:-43.0f);
+ }
+ int nearest=first;float best=1.0e9f;
+ for(int i=first;i<=last;i++){
+  float dx=players[(size_t)i].x-x,dz=players[(size_t)i].z-z,d=dx*dx+dz*dz;
+  if(d<best){best=d;nearest=i;}
+ }
+ float sideOffset=restartType==1?1.1f:0.8f;
+ players[(size_t)nearest].x=std::clamp(x-(restartType==1?std::copysign(sideOffset,x):0.0f),-32.5f,32.5f);
+ players[(size_t)nearest].z=std::clamp(z-attackDirection*sideOffset,-50.5f,50.5f);
+ if(team==0){
+  controlledPlayer=nearest;playerX=players[(size_t)nearest].x;playerZ=players[(size_t)nearest].z;
+  playerYaw=attackDirection>0?0.0f:3.1415926f;
+  ballX=playerX;ballZ=playerZ+attackDirection*.65f;ballY=.22f;
+  ballVX=ballVY=ballVZ=0.0f;ballReleaseTimer=0.0f;
+ }else{
+  ballX=x;ballZ=z+attackDirection*.7f;ballY=restartType==1?1.35f:.28f;
+  ballVX=restartType==2?-std::copysign(2.0f,x):0.0f;
+  ballVZ=attackDirection*(restartType==3?12.0f:8.0f);
+  ballVY=restartType==1?2.6f:1.8f;ballReleaseTimer=.42f;
+ }
+ lastTouchTeam=team;restartType=0;restartTimer=0.0f;
+}
 void update(float dt){
+ if(restartType!=0){updateRestart(dt);return;}
  matchTime+=dt;
  if(goalSequencePhase!=0){updateGoalSequence(dt);return;}
  ballReleaseTimer=std::max(0.0f,ballReleaseTimer-dt);
@@ -331,6 +376,7 @@ void update(float dt){
  float dx=std::sin(playerYaw),dz=-std::cos(playerYaw);
  float ballDistance=std::sqrt((ballX-playerX)*(ballX-playerX)+(ballZ-playerZ)*(ballZ-playerZ));
  bool controlledPossession=ballDistance<1.45f&&ballY<1.1f&&ballReleaseTimer<=0.0f;
+ if(controlledPossession)lastTouchTeam=0;
  bool kicked=false;
  // Give the closest AI player a basic first-touch decision when the user is not in possession.
  if(!controlledPossession&&ballReleaseTimer<=0.0f&&ballY<.95f&&std::sqrt(ballVX*ballVX+ballVZ*ballVZ)<4.0f){
@@ -342,6 +388,7 @@ void update(float dt){
   }
   if(closest>=0&&closestD<.95f*.95f){
    bool home=closest<11;
+   lastTouchTeam=home?0:1;
    float attackDirection=home?(homeDefendsNegative?1.0f:-1.0f):(homeDefendsNegative?-1.0f:1.0f);
    int first=home?1:12,last=home?10:21,target=-1;float best=1.0e9f;
    float tx=0.0f,tz=attackDirection*53.0f;
@@ -376,6 +423,7 @@ void update(float dt){
   }
  }
  if((pass||shoot)&&controlledPossession){
+  lastTouchTeam=0;
   float kickX=dx,kickZ=dz;
   if(pass){
    int target=-1;float best=1.0e9f;
@@ -433,6 +481,7 @@ void update(float dt){
    float verticalLimit=keeper?1.90f+.20f*diving:1.72f;
    float d2=ox*ox+oz*oz;
    if(d2<radius*radius && ballY<verticalLimit && ballY>.12f){
+    lastTouchTeam=i<11?0:1;
     float d=std::sqrt(std::max(d2,.0001f));
     float nx, nz;
     if(d<.01f){float vl=std::max(.01f,ballSpeed);nx=-ballVX/vl;nz=-ballVZ/vl;}
@@ -465,15 +514,19 @@ void update(float dt){
  bool awayGoal=homeDefendsNegative?crossedNegative:crossedPositive;
  if(homeGoal){homeScore++;beginGoalSequence(true);}
  else if(awayGoal){awayScore++;beginGoalSequence(false);}
- if(std::abs(ballX)>34){ballX=std::copysign(34.0f,ballX);ballVX*=-.55f;}
- if(ballZ>52.0f && ballZ<53.0f){ballZ=52.0f;ballVZ=-std::abs(ballVZ)*.55f;}
- if(ballZ<-52.0f && ballZ>-53.0f){ballZ=-52.0f;ballVZ=std::abs(ballVZ)*.55f;}
- if(ballZ>55.0f){ballZ=55.0f;ballVZ=-std::abs(ballVZ)*.45f;}
- if(ballZ<-55.0f){ballZ=-55.0f;ballVZ=std::abs(ballVZ)*.45f;}
+ if(std::abs(ballZ)>52.0f){
+  const bool positiveEnd=ballZ>0.0f;
+  const int defendingTeam=positiveEnd?(homeDefendsNegative?1:0):(homeDefendsNegative?0:1);
+  const int type=lastTouchTeam==defendingTeam?2:3;
+  beginRestart(type,type==2?1-defendingTeam:defendingTeam,
+      std::clamp(ballX,-33.0f,33.0f),positiveEnd?52.0f:-52.0f);
+ }else if(std::abs(ballX)>34.0f){
+  beginRestart(1,1-lastTouchTeam,std::copysign(34.0f,ballX),std::clamp(ballZ,-51.0f,51.0f));
+ }
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
@@ -490,7 +543,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFr
  std::lock_guard<std::mutex> lock(stateMutex);
  static double last=0; timespec ts{};clock_gettime(CLOCK_MONOTONIC,&ts);double now=ts.tv_sec+ts.tv_nsec*1e-9;float dt=last==0?0.016f:(float)std::clamp(now-last,0.001,0.04);last=now;
  if(!paused){
-  update(dt);matchSeconds+=dt;
+  update(dt);if(restartType==0)matchSeconds+=dt;
   if(matchPhase==0&&matchSeconds>=halfDurationSeconds){matchSeconds=halfDurationSeconds;matchPhase=1;paused=true;}
   else if(matchPhase==2&&matchSeconds>=halfDurationSeconds){matchSeconds=halfDurationSeconds;matchPhase=3;paused=true;}
  }
@@ -566,13 +619,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSe
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeStartSecondHalf(JNIEnv*,jclass){
  std::lock_guard<std::mutex> lock(stateMutex);
  if(matchPhase!=1)return;
- homeDefendsNegative=false;
+ homeDefendsNegative=false;restartType=0;restartTimer=0.0f;
  for(auto &player:players)player.z=-player.z;
  playerX=players[(size_t)controlledPlayer].x;playerZ=players[(size_t)controlledPlayer].z;
  playerYaw=3.1415926f-playerYaw;
  ballX=0;ballY=.22f;ballZ=0;ballVX=ballVY=ballVZ=0;ballReleaseTimer=0;keepers={};
  matchSeconds=0;matchPhase=2;paused=false;
 }
+extern "C" JNIEXPORT jint JNICALL Java_com_nova_futbolnova_MainActivity_nativeGetRestartType(JNIEnv*,jclass){std::lock_guard<std::mutex> lock(stateMutex);return restartType;}
 extern "C" JNIEXPORT jint JNICALL Java_com_nova_futbolnova_MainActivity_nativeGetMatchPhase(JNIEnv*,jclass){std::lock_guard<std::mutex> lock(stateMutex);return matchPhase;}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativePause(JNIEnv*,jclass,jboolean value){std::lock_guard<std::mutex> lock(stateMutex);paused=value;}
 
