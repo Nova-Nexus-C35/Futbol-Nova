@@ -76,7 +76,7 @@ require("MatchLifecyclePolicy.shouldResume(phase,userPausedMatch)" in activity,
         "resume must respect both match phase and the user's manual pause")
 require("if(scoreRefresh!=null)matchUiHandler.removeCallbacks(scoreRefresh);" in activity,
         "scoreboard polling must stop while the activity is backgrounded")
-require("MatchLifecyclePolicy.java" in str(ROOT / "native-android/app/src/main/java/com/nova/futbolnova/MatchLifecyclePolicy.java"),
+require((ROOT / "native-android/app/src/main/java/com/nova/futbolnova/MatchLifecyclePolicy.java").is_file(),
         "phase-aware lifecycle policy must exist")
 require("halftimeAndFulltimeRemainPaused" in (ROOT / "native-android/app/src/test/java/com/nova/futbolnova/TeamSelectionPolicyTest.java").read_text(encoding="utf-8"),
         "JVM tests must cover halftime and fulltime pause states")
