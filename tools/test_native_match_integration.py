@@ -59,10 +59,13 @@ require("homeTeam.stadiumName" in activity, "pre-match UI must display the selec
 
 require("beginRestart(int type,int team,float x,float z)" in engine and "void updateRestart(float dt)" in engine,
         "native engine must implement a timed restart state")
-require("lastTouchTeam==defendingTeam?2:3" in engine,
-        "goal-line restart must distinguish corner from goal kick using last touch")
-require("beginRestart(1,1-lastTouchTeam" in engine,
-        "sideline exit must award a throw-in to the opposing team")
+require("futbolnova::decideGoalLineRestart(lastTouchTeam,defendingTeam)" in engine,
+        "goal-line restart must use the tested corner/goal-kick decision policy")
+require("futbolnova::decideThrowIn(lastTouchTeam)" in engine,
+        "sideline exit must use the tested throw-in decision policy")
+require((ROOT / "native-android/app/src/main/cpp/MatchRestartPolicy.h").is_file() and
+        (ROOT / "tools/test_match_restart_policy.cpp").is_file(),
+        "restart policy header and host C++ regression test must exist")
 require("if(restartType==0)matchSeconds+=dt;" in engine,
         "match clock must stop while a restart is being prepared")
 require("nativeGetRestartType" in activity and "nativeGetRestartType" in engine,
