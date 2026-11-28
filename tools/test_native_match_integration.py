@@ -224,7 +224,7 @@ require("flushSphereInstances(vp);" in engine and "sphereInstances.clear();" in 
         "the player/ball sphere queue must flush once per frame without individual sphere draw calls")
 require("drawLimb(vp," not in engine,
         "articulated limb segments must use the batched sphere renderer")
-require("GltfAssetPipeline.h" in engine and "third_party/cgltf/cgltf_impl.cpp" in cmake,
+require("GltfAssetPipeline.h" in engine and "third_party/cgltf/cgltf_impl.cpp" in (ROOT / "native-android/app/src/main/cpp/CMakeLists.txt").read_text(encoding="utf-8"),
         "native Android renderer must compile the MIT cgltf 2.0 parser as its model import boundary")
 require((ROOT / "tools/test_gltf_asset_pipeline.cpp").is_file() and "inspectGltfMemory(" in (ROOT / "native-android/app/src/main/cpp/GltfAssetPipeline.h").read_text(encoding="utf-8"),
         "GLB/glTF memory parser must have a host regression test and reject invalid data")
