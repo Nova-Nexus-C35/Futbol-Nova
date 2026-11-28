@@ -70,9 +70,9 @@ struct KeeperState { float diveTimer=0.0f; float diveX=0.0f; };
 std::array<KeeperState,2> keepers{};
 
 const char* VS="#version 300 es\nlayout(location=0) in vec3 aPos; uniform mat4 uMVP; void main(){gl_Position=uMVP*vec4(aPos,1.0);}";
-const char* FS="#version 300 es\nprecision mediump float; uniform vec4 uColor; out vec4 frag; void main(){frag=uColor;}
-const char* IVS="#version 300 es\\nlayout(location=0) in vec3 aPos;layout(location=1) in mat4 iModel;layout(location=5) in vec4 iColor;uniform mat4 uVP;out vec4 vColor;void main(){gl_Position=uVP*iModel*vec4(aPos,1.0);vColor=iColor;}";
-const char* IFS="#version 300 es\\nprecision mediump float;in vec4 vColor;out vec4 frag;void main(){frag=vColor;}";";
+const char* FS="#version 300 es\nprecision mediump float; uniform vec4 uColor; out vec4 frag; void main(){frag=uColor;}";
+const char* IVS="#version 300 es\nlayout(location=0) in vec3 aPos;layout(location=1) in mat4 iModel;layout(location=5) in vec4 iColor;uniform mat4 uVP;out vec4 vColor;void main(){gl_Position=uVP*iModel*vec4(aPos,1.0);vColor=iColor;}";
+const char* IFS="#version 300 es\nprecision mediump float;in vec4 vColor;out vec4 frag;void main(){frag=vColor;}";
 
 std::array<float,16> identity(){return {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};}
 std::array<float,16> mul(const std::array<float,16>&a,const std::array<float,16>&b){
