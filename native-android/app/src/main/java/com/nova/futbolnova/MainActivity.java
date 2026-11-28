@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
     private static native void nativeSetMatchDurationMinutes(int minutes);
     private static native void nativeStartSecondHalf();
     private static native int nativeGetMatchPhase();
+    private static native int nativeGetRestartType();
     private static native void nativeSetStadiumTheme(int seatingColor,int accentColor,int roofColor,int secondaryAccentColor);
     static native void nativeSetPlayerProfile(int slot,float heightCm,int overall,float pace,float dribbling,float defending,float goalkeeperDiving,float goalkeeperHandling,float goalkeeperKicking,float goalkeeperReflexes,float goalkeeperSpeed,float goalkeeperPositioning);
 
@@ -247,7 +248,10 @@ public final class MainActivity extends Activity {
             if(phase==3){matchUiHandler.removeCallbacks(this);showFullTimeDialog();return;}
             int seconds=(int)nativeGetMatchSeconds();
             if(phase==2)seconds+=matchMinutes*60;
-            scoreboard.setText(homeTeam.name+"   "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+"   "+awayTeam.name+" · "+homeTeam.stadiumName+"     "+String.format(Locale.getDefault(),"%02d:%02d",seconds/60,seconds%60));
+            int restart=nativeGetRestartType();
+            String restartLabel=restart==1?"SAQUE DE BANDA":restart==2?"CÓRNER":restart==3?"SAQUE DE META":"";
+            scoreboard.setText(homeTeam.name+"   "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+"   "+awayTeam.name+" · "+homeTeam.stadiumName+
+                (restartLabel.isEmpty()?"":" · "+restartLabel)+"     "+String.format(Locale.getDefault(),"%02d:%02d",seconds/60,seconds%60));
             matchUiHandler.postDelayed(this,500);
         }};
         matchUiHandler.post(scoreRefresh);
