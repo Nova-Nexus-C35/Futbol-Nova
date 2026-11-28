@@ -9,6 +9,7 @@
 #include <time.h>
 #include <mutex>
 #include "MatchRestartPolicy.h"
+#include "MatchStatistics.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"FutbolNova",__VA_ARGS__)
 namespace {
@@ -16,6 +17,9 @@ struct V3 { float x,y,z; };
 struct Vertex { float x,y,z; };
 struct Mesh { GLuint vao=0,vbo=0; GLsizei count=0; GLenum mode=GL_TRIANGLES; };
 std::mutex stateMutex;
+futbolnova::MatchStatistics matchStatistics;
+int activeShotTeam=-1;
+bool activeShotOnTarget=false;
 GLuint program=0; GLint mvpLoc=-1,colorLoc=-1;
 int screenW=1,screenH=1; bool paused=false;
 float stickX=0,stickY=0; bool shoot=false,pass=false,skill=false,pressure=false; int joystickPointer=-1,pressurePointer=-1;
@@ -415,6 +419,8 @@ void update(float dt){
     float length=std::sqrt(kx*kx+kz*kz);
     if(length>.001f){
      kx/=length;kz/=length;
+     if(takeShot){matchStatistics.recordShot(home?0:1,true);activeShotTeam=home?0:1;activeShotOnTarget=true;}
+     else if(target>=0){matchStatistics.recordPassAttempt(home?0:1);}
      ballX=players[(size_t)closest].x+kx*.72f;ballZ=players[(size_t)closest].z+kz*.72f;ballY=.34f;
      float power=takeShot?22.0f:13.0f;
      ballVX=kx*power;ballVZ=kz*power;ballVY=takeShot?4.8f:1.4f;
@@ -446,6 +452,17 @@ void update(float dt){
     if(score<best){best=score;target=i;}
    }
    if(target>=0){kickX=players[(size_t)target].x-playerX;kickZ=players[(size_t)target].z-playerZ;float len=std::sqrt(kickX*kickX+kickZ*kickZ);if(len>.001f){kickX/=len;kickZ/=len;}}
+  }
+  if(pass)matchStatistics.recordPassAttempt(0);
+  if(shoot){
+   const float goalZ=homeDefendsNegative?53.0f:-53.0f;
+   const float startX=playerX+kickX*.72f;
+   const float startZ=playerZ+kickZ*.72f;
+   const float travel=std::abs(kickZ)>.001f?(goalZ-startZ)/(kickZ*25.0f):-1.0f;
+   const float projectedX=startX+kickX*25.0f*travel;
+   const float projectedY=.35f+7.0f*travel-4.905f*travel*travel;
+   const bool onTarget=travel>0.0f&&std::abs(projectedX)<=3.44f&&projectedY>.10f&&projectedY<2.22f;
+   matchStatistics.recordShot(0,onTarget);activeShotTeam=0;activeShotOnTarget=onTarget;
   }
   float power=shoot?25.0f:15.0f;
   ballVX=kickX*power;ballVZ=kickZ*power;ballVY=shoot?7.0f:2.0f;
@@ -494,6 +511,11 @@ void update(float dt){
      ballVX-=(1.0f+restitution)*vn*nx;ballVZ-=(1.0f+restitution)*vn*nz;
     }
     if(keeper){
+     const int defendingTeam=i<11?0:1;
+     if(activeShotOnTarget&&activeShotTeam!=defendingTeam){
+      matchStatistics.recordSave(defendingTeam);
+      activeShotOnTarget=false;
+     }
      // Goalkeeper handling softens the parry; kicking controls the clearance power.
      float kicking=std::clamp(playerGoalkeeperKicking[(size_t)i],0.0f,99.0f)/99.0f;
      float clearanceMinimum=4.0f+1.5f*kicking;
@@ -513,22 +535,24 @@ void update(float dt){
  bool crossedNegative=oldZ>-53.0f&&ballZ<=-53.0f&&std::abs(ballX)<3.44f&&ballY<2.22f;
  bool homeGoal=homeDefendsNegative?crossedPositive:crossedNegative;
  bool awayGoal=homeDefendsNegative?crossedNegative:crossedPositive;
- if(homeGoal){homeScore++;beginGoalSequence(true);}
- else if(awayGoal){awayScore++;beginGoalSequence(false);}
+ if(homeGoal){homeScore++;matchStatistics.recordGoal(0);activeShotOnTarget=false;beginGoalSequence(true);}
+ else if(awayGoal){awayScore++;matchStatistics.recordGoal(1);activeShotOnTarget=false;beginGoalSequence(false);}
  if(std::abs(ballZ)>52.0f){
+  activeShotOnTarget=false;
   const bool positiveEnd=ballZ>0.0f;
   const int defendingTeam=positiveEnd?(homeDefendsNegative?1:0):(homeDefendsNegative?0:1);
   const auto decision=futbolnova::decideGoalLineRestart(lastTouchTeam,defendingTeam);
   beginRestart(static_cast<int>(decision.type),decision.team,
       std::clamp(ballX,-33.0f,33.0f),positiveEnd?52.0f:-52.0f);
  }else if(std::abs(ballX)>34.0f){
+  activeShotOnTarget=false;
   const auto decision=futbolnova::decideThrowIn(lastTouchTeam);
   beginRestart(static_cast<int>(decision.type),decision.team,std::copysign(34.0f,ballX),std::clamp(ballZ,-51.0f,51.0f));
  }
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
@@ -636,4 +660,8 @@ extern "C" JNIEXPORT jint JNICALL Java_com_nova_futbolnova_MainActivity_nativeGe
 extern "C" JNIEXPORT jint JNICALL Java_com_nova_futbolnova_MainActivity_nativeGetAwayScore(JNIEnv*,jclass){std::lock_guard<std::mutex> lock(stateMutex);return awayScore;}
 extern "C" JNIEXPORT jfloat JNICALL Java_com_nova_futbolnova_MainActivity_nativeGetMatchSeconds(JNIEnv*,jclass){std::lock_guard<std::mutex> lock(stateMutex);return matchSeconds;}
 extern "C" JNIEXPORT jint JNICALL Java_com_nova_futbolnova_MainActivity_nativeGetGoalSequencePhase(JNIEnv*,jclass){std::lock_guard<std::mutex> lock(stateMutex);return goalSequencePhase;}
+extern "C" JNIEXPORT jint JNICALL Java_com_nova_futbolnova_MainActivity_nativeGetMatchStat(JNIEnv*,jclass,jint team,jint metric){
+ std::lock_guard<std::mutex> lock(stateMutex);
+ return matchStatistics.value((int)team,(int)metric);
+}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSkipGoalSequence(JNIEnv*,jclass){std::lock_guard<std::mutex> lock(stateMutex);if(goalSequencePhase!=0){goalSequencePhase=0;goalSequenceTimer=0.0f;resetKickoffPositions();}}
