@@ -42,6 +42,11 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp tools/test_match_statistics.cpp -o "$RUNNER_TEMP/test_match_statistics"
           "$RUNNER_TEMP/test_match_statistics"
+      - name: Test player facing and half-time rotation (host C++)
+        shell: bash
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp tools/test_player_motion_policy.cpp -o "$RUNNER_TEMP/test_player_motion_policy"
+          "$RUNNER_TEMP/test_player_motion_policy"
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
