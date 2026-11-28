@@ -276,12 +276,12 @@ public final class MainActivity extends Activity {
             nativePause(false);
     }
     private String statisticsSummary(){
-        return homeTeam.name+" — Tiros: "+nativeGetMatchStat(0,0)+", a puerta: "+nativeGetMatchStat(0,1)+", goles: "+nativeGetMatchStat(0,2)+", paradas: "+nativeGetMatchStat(0,3)+", pases intentados: "+nativeGetMatchStat(0,4)+"\\n"+
+        return homeTeam.name+" — Tiros: "+nativeGetMatchStat(0,0)+", a puerta: "+nativeGetMatchStat(0,1)+", goles: "+nativeGetMatchStat(0,2)+", paradas: "+nativeGetMatchStat(0,3)+", pases intentados: "+nativeGetMatchStat(0,4)+"\n"+
             awayTeam.name+" — Tiros: "+nativeGetMatchStat(1,0)+", a puerta: "+nativeGetMatchStat(1,1)+", goles: "+nativeGetMatchStat(1,2)+", paradas: "+nativeGetMatchStat(1,3)+", pases intentados: "+nativeGetMatchStat(1,4);
     }
     private void showHalfTimeDialog(){
         new AlertDialog.Builder(this).setTitle("DESCANSO")
-            .setMessage("Finalizó el primer tiempo. El marcador es "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+".\\n\\n"+statisticsSummary())
+            .setMessage("Finalizó el primer tiempo. El marcador es "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+".\n\n"+statisticsSummary())
             .setCancelable(false)
             .setPositiveButton("INICIAR SEGUNDO TIEMPO",(d,w)->{
                 if(game!=null)game.queueEvent(()->{
@@ -304,7 +304,7 @@ public final class MainActivity extends Activity {
     private void showFullTimeDialog(){
         saveFinalMatchResult();
         new AlertDialog.Builder(this).setTitle("FINAL DEL PARTIDO")
-            .setMessage(homeTeam.name+"  "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+"  "+awayTeam.name+"\\n\\n"+statisticsSummary())
+            .setMessage(homeTeam.name+"  "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+"  "+awayTeam.name+"\n\n"+statisticsSummary())
             .setCancelable(false)
             .setPositiveButton("REVANCHA",(d,w)->startMatch())
             .setNegativeButton("VOLVER AL MENÚ",(d,w)->returnToMenu()).show();
