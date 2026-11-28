@@ -166,6 +166,10 @@ require("1.0f-std::exp(-dt*2.6f)" in engine and "broadcastCameraReady=false" in 
         "broadcast camera must smooth tracking and reset cleanly when a new match initializes")
 require("lookAt(broadcastCameraEye,broadcastCameraFocus" in engine,
         "OpenGL view matrix must use the smoothed broadcast camera")
+require("Mesh makeTorsoMesh()" in engine and "Mesh makeShortsMesh()" in engine and "makeBodyMesh(" in engine,
+        "human player body must use custom low-poly torso and shorts meshes, not a single sphere silhouette")
+require("torsoMesh=makeTorsoMesh();shortsMesh=makeShortsMesh();" in engine,
+        "custom humanoid body meshes must be initialized before match rendering")
 require("modelBetween(V3 a,V3 b,float radius)" in engine and "playerLocalPoint(" in engine,
         "native players must use articulated joint-to-joint limb transforms")
 require("drawLimb(" in engine and "V3 shoulder" in engine and "V3 knee" in engine,
