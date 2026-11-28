@@ -17,8 +17,10 @@ public:
             ++steps;
         }
         // Avoid the spiral of death after a long OS pause; retain only the fractional remainder.
-        if(steps==maxStepsPerFrame&&accumulator_>=stepSeconds)
+        if(steps==maxStepsPerFrame&&accumulator_>=stepSeconds){
             accumulator_=std::fmod(accumulator_,stepSeconds);
+            if(accumulator_>=stepSeconds-1.0e-6f)accumulator_=0.0f;
+        }
         return steps;
     }
     void reset(){accumulator_=0.0f;}
