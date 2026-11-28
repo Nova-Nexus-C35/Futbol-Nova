@@ -67,7 +67,8 @@ No cambiar el estado a `implemented` por crear una pantalla, un JSON o una descr
 
 ## P3 — Guardado y modos
 
-- [ ] Guardado local versionado.
+- [x] Historial offline de los últimos 50 amistosos finalizados, con IDs de clubes, marcador, estadio, duración y fecha; se guarda al finalizar y aparece en Inicio (`MatchHistoryStore`).
+- [ ] Guardado local versionado de estado de partido/carrera y recuperación tras cerrar la aplicación.
 - [ ] Carga y validación de partidas.
 - [ ] Calendario y clasificación.
 - [ ] Ligas y copas.
@@ -137,3 +138,11 @@ La comprobación `tools/test_native_match_integration.py` es un contrato estáti
 
 El catálogo se muestra como `habilidades catalogadas (no integradas)` y `técnicas catalogadas (no integradas)`. El control se etiqueta `REGATE BÁSICO` y solo realiza un empuje genérico; no se presenta como una habilidad del catálogo. La conexión de habilidades individuales a acciones reales sigue pendiente.
 
+
+
+### Historial offline de amistosos — 2026-11-28
+
+- `MatchHistoryStore` persiste en `SharedPreferences` los resultados finalizados; mantiene como máximo 50 registros y conserva IDs estables de clubes/estadio, nombres de presentación, marcador, minutos por tiempo y marca temporal.
+- `MainActivity` guarda una sola vez al mostrar el final del partido y muestra los cinco resultados más recientes en Inicio.
+- La validación estática de integración comprueba el almacenamiento, límite, escritura al final y lectura de historial.
+- Esto no sustituye un guardado completo de partido/carrera ni permite reanudar una partida interrumpida.
