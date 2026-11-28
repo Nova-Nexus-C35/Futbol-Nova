@@ -39,4 +39,19 @@ public final class TeamSelectionPolicyTest {
             Collections.<FakeTeam>emptyList(), team -> team.id, "FN-NOVA-C35"
         ).isEmpty());
     }
+
+    @Test public void activeHalvesResumeOnlyWhenUserDidNotPause() {
+        assertTrue(MatchLifecyclePolicy.shouldResume(MatchLifecyclePolicy.FIRST_HALF, false));
+        assertTrue(MatchLifecyclePolicy.shouldResume(MatchLifecyclePolicy.SECOND_HALF, false));
+    }
+
+    @Test public void halftimeAndFulltimeRemainPaused() {
+        assertTrue(!MatchLifecyclePolicy.shouldResume(MatchLifecyclePolicy.HALF_TIME, false));
+        assertTrue(!MatchLifecyclePolicy.shouldResume(MatchLifecyclePolicy.FULL_TIME, false));
+    }
+
+    @Test public void manualPauseIsNeverOverriddenByLifecycleResume() {
+        assertTrue(!MatchLifecyclePolicy.shouldResume(MatchLifecyclePolicy.FIRST_HALF, true));
+        assertTrue(!MatchLifecyclePolicy.shouldResume(MatchLifecyclePolicy.SECOND_HALF, true));
+    }
 }
