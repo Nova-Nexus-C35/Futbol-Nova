@@ -57,6 +57,19 @@ require("stadiumSeatingColor" in repository and "stadiumRoofColor" in repository
         "team records must carry their stadium palette")
 require("homeTeam.stadiumName" in activity, "pre-match UI must display the selected home stadium")
 
+history_store = (JAVA / "MatchHistoryStore.java").read_text(encoding="utf-8")
+require("SharedPreferences" in history_store and "MAX_RESULTS = 50" in history_store,
+        "completed friendly history must persist offline with a bounded history size")
+require("recordFinalResult(" in history_store and "getRecent(int limit)" in history_store,
+        "offline match history must support saving final results and reading recent entries")
+require("saveFinalMatchResult();" in activity and "matchHistory.recordFinalResult(" in activity,
+        "full-time must save the completed match result exactly once")
+require("matchHistory.getRecent(5)" in activity and "HISTORIAL DE AMISTOSOS" in activity,
+        "home screen must show recent offline friendly results")
+require("currentMatchSaved=false;" in activity,
+        "each new match must be eligible for one final result record")
+
+
 require("TeamSelectionPolicy.excludingId(" in activity,
         "pre-match UI must use the unit-tested team selection policy")
 require((ROOT / "native-android/app/src/test/java/com/nova/futbolnova/TeamSelectionPolicyTest.java").is_file(),
