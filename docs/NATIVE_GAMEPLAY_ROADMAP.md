@@ -157,3 +157,13 @@ El catálogo se muestra como `habilidades catalogadas (no integradas)` y `técni
 - El reloj de partido se detiene mientras se prepara el reinicio. El equipo local recupera el control del jugador más cercano; el equipo visitante ejecuta una salida automática básica.
 - El marcador muestra `SAQUE DE BANDA`, `CÓRNER` o `SAQUE DE META` durante la preparación.
 - La prueba estática `tools/test_native_match_integration.py`, JUnit, test host C++ (`tools/test_match_restart_policy.cpp`), build Android y verificación ARM64 pasaron en CI run `46186939814` (commit `6ae22cee178fbca41d6cf72b5e48723fcabae959`); artefacto ARM64 de 3.525.990 bytes. Faltan pruebas instrumentadas de trayectorias y decisión arbitral en dispositivo.
+
+
+## Estadísticas iniciales del amistoso — 2026-11-28
+
+- Se incorpora un acumulador C++ determinista por equipo para tiros, tiros a puerta, goles, paradas de portero y pases intentados.
+- Los contadores se reinician al iniciar un nuevo amistoso, registran eventos de tiro/pase/contacto con portero y se consultan desde Java por JNI.
+- El descanso y el final muestran el resumen estadístico del encuentro.
+- La suite host `tools/test_match_statistics.cpp` comprueba aislamiento entre equipos, reinicio, tiros a puerta/fuera, goles, paradas y pases intentados.
+- Alcance parcial: todavía no se cuentan pases completados, posesión, faltas, tarjetas, entradas, distancia ni estadísticas individuales. Las paradas se registran cuando un tiro marcado a puerta colisiona con el portero; requiere prueba física en Android.
+- No se declara validado hasta que el workflow termine y el APK se pruebe en dispositivo.
