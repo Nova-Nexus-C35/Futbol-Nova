@@ -66,7 +66,7 @@ require("futbolnova::decideThrowIn(lastTouchTeam)" in engine,
 require((ROOT / "native-android/app/src/main/cpp/MatchRestartPolicy.h").is_file() and
         (ROOT / "tools/test_match_restart_policy.cpp").is_file(),
         "restart policy header and host C++ regression test must exist")
-require("if(restartType==0)matchSeconds+=dt;" in engine,
+require("if(restartType==0)matchSeconds+=futbolnova::FixedStepClock::stepSeconds;" in engine,
         "match clock must stop while a restart is being prepared")
 require("nativeGetRestartType" in activity and "nativeGetRestartType" in engine,
         "restart state must be exposed through JNI")
