@@ -13,6 +13,7 @@
 #include "MatchStatistics.h"
 #include "PlayerMotionPolicy.h"
 #include "FixedStepClock.h"
+#include "GltfAssetPipeline.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"FutbolNova",__VA_ARGS__)
 namespace {
