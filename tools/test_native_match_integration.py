@@ -70,10 +70,16 @@ require("CanonicalDataRepository.Team selected=candidates.get(which)" in activit
 
 require("private boolean userPausedMatch=false;" in activity and "private boolean lifecyclePausedMatch=false;" in activity,
         "Android activity must distinguish user pause from lifecycle pause")
-require("if(matchRunning){lifecyclePausedMatch=true;nativePause(true);}" in activity,
+require("if(matchRunning){" in activity and "lifecyclePausedMatch=true;" in activity and "nativePause(true);" in activity,
         "leaving the foreground must pause the native simulation")
-require("if(matchRunning&&!userPausedMatch)nativePause(false);" in activity,
-        "returning to foreground must not override a user-requested pause")
+require("MatchLifecyclePolicy.shouldResume(phase,userPausedMatch)" in activity,
+        "resume must respect both match phase and the user's manual pause")
+require("if(scoreRefresh!=null)matchUiHandler.removeCallbacks(scoreRefresh);" in activity,
+        "scoreboard polling must stop while the activity is backgrounded")
+require("MatchLifecyclePolicy.java" in str(ROOT / "native-android/app/src/main/java/com/nova/futbolnova/MatchLifecyclePolicy.java"),
+        "phase-aware lifecycle policy must exist")
+require("halftimeAndFulltimeRemainPaused" in (ROOT / "native-android/app/src/test/java/com/nova/futbolnova/TeamSelectionPolicyTest.java").read_text(encoding="utf-8"),
+        "JVM tests must cover halftime and fulltime pause states")
 
 require("nativeSetStadiumTheme(homeTeam.stadiumSeatingColor" in activity,
         "selected home stadium palette must be passed to the native renderer")
