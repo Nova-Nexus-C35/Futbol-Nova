@@ -8,6 +8,7 @@
 #include <utility>
 #include <time.h>
 #include <mutex>
+#include "MatchRestartPolicy.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"FutbolNova",__VA_ARGS__)
 namespace {
@@ -517,11 +518,12 @@ void update(float dt){
  if(std::abs(ballZ)>52.0f){
   const bool positiveEnd=ballZ>0.0f;
   const int defendingTeam=positiveEnd?(homeDefendsNegative?1:0):(homeDefendsNegative?0:1);
-  const int type=lastTouchTeam==defendingTeam?2:3;
-  beginRestart(type,type==2?1-defendingTeam:defendingTeam,
+  const auto decision=futbolnova::decideGoalLineRestart(lastTouchTeam,defendingTeam);
+  beginRestart(static_cast<int>(decision.type),decision.team,
       std::clamp(ballX,-33.0f,33.0f),positiveEnd?52.0f:-52.0f);
  }else if(std::abs(ballX)>34.0f){
-  beginRestart(1,1-lastTouchTeam,std::copysign(34.0f,ballX),std::clamp(ballZ,-51.0f,51.0f));
+  const auto decision=futbolnova::decideThrowIn(lastTouchTeam);
+  beginRestart(static_cast<int>(decision.type),decision.team,std::copysign(34.0f,ballX),std::clamp(ballZ,-51.0f,51.0f));
  }
 }
 }
