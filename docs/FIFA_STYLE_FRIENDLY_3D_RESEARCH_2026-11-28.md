@@ -151,3 +151,10 @@ La iteración posterior de esta rama mejora la lectura del movimiento y la ident
 | [KhronosGroup/glTF-Sample-Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) | Licencia definida por cada modelo; varias muestras declaran CC BY 4.0 | Modelos de prueba para validar importación, materiales y animación | Usar solo activos concretos tras comprobar el README y la licencia individual. No asumir una licencia única para todo el repositorio. |
 
 **Siguiente bloque de trabajo visual:** integrar el parser glTF/GLB elegido, establecer el esqueleto humano NOVA y el contrato de skinning, añadir un modelo de prueba con licencia verificable y clips originales de idle/carrera/pase/tiro. Mantener el humanoide procedural como fallback mientras el pipeline no haya superado pruebas de carga, animación, memoria y FPS en Android.
+
+
+## 9. Estabilidad de simulación — paso fijo
+
+El runtime ya no integra física con un delta variable por fotograma. Se incorporó `FixedStepClock.h` para acumular tiempo y ejecutar el partido a 60 Hz, con un máximo de cuatro pasos de recuperación por fotograma. Se limita el delta de entrada a 250 ms y se descartan pasos enteros atrasados cuando el teléfono sufre una pausa larga, conservando solo el resto fraccional. Al pausar el partido se limpia el acumulador para que no se produzca un salto de simulación al reanudar.
+
+La prueba host `tools/test_fixed_step_clock.cpp` cubre 60/30 FPS, acumulación fraccional, reset, delta negativo/no finito y límite de recuperación. El workflow ejecuta el test con warnings como errores. Esto mejora estabilidad temporal, pero todavía faltan semilla reproducible, pruebas headless de escenarios y calibración de parámetros físicos.
