@@ -8,6 +8,7 @@
 #include <utility>
 #include <time.h>
 #include <mutex>
+#include <cstddef>
 #include "MatchRestartPolicy.h"
 #include "MatchStatistics.h"
 #include "PlayerMotionPolicy.h"
@@ -18,6 +19,7 @@ namespace {
 struct V3 { float x,y,z; };
 struct Vertex { float x,y,z; };
 struct Mesh { GLuint vao=0,vbo=0; GLsizei count=0; GLenum mode=GL_TRIANGLES; };
+struct SphereInstance { std::array<float,16> model{}; float color[4]{1,1,1,1}; };
 std::mutex stateMutex;
 futbolnova::FixedStepClock fixedStepClock;
 double lastFrameTime=0.0;
@@ -25,6 +27,8 @@ futbolnova::MatchStatistics matchStatistics;
 int activeShotTeam=-1;
 bool activeShotOnTarget=false;
 GLuint program=0; GLint mvpLoc=-1,colorLoc=-1;
+GLuint sphereInstanceProgram=0,sphereInstanceVbo=0;GLint sphereVpLoc=-1;
+std::vector<SphereInstance> sphereInstances;
 int screenW=1,screenH=1; bool paused=false;
 float stickX=0,stickY=0; bool shoot=false,pass=false,skill=false,pressure=false; int joystickPointer=-1,pressurePointer=-1;
 float ballX=0,ballZ=.72f,ballY=.22f,ballVX=0,ballVY=0,ballVZ=0,ballReleaseTimer=0.0f;
@@ -66,7 +70,9 @@ struct KeeperState { float diveTimer=0.0f; float diveX=0.0f; };
 std::array<KeeperState,2> keepers{};
 
 const char* VS="#version 300 es\nlayout(location=0) in vec3 aPos; uniform mat4 uMVP; void main(){gl_Position=uMVP*vec4(aPos,1.0);}";
-const char* FS="#version 300 es\nprecision mediump float; uniform vec4 uColor; out vec4 frag; void main(){frag=uColor;}";
+const char* FS="#version 300 es\nprecision mediump float; uniform vec4 uColor; out vec4 frag; void main(){frag=uColor;}
+const char* IVS="#version 300 es\\nlayout(location=0) in vec3 aPos;layout(location=1) in mat4 iModel;layout(location=5) in vec4 iColor;uniform mat4 uVP;out vec4 vColor;void main(){gl_Position=uVP*iModel*vec4(aPos,1.0);vColor=iColor;}";
+const char* IFS="#version 300 es\\nprecision mediump float;in vec4 vColor;out vec4 frag;void main(){frag=vColor;}";";
 
 std::array<float,16> identity(){return {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};}
 std::array<float,16> mul(const std::array<float,16>&a,const std::array<float,16>&b){
@@ -107,6 +113,7 @@ V3 playerLocalPoint(V3 origin,float yaw,float x,float y,float z){
 }
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char log[1024];glGetShaderInfoLog(s,1024,nullptr,log);LOGE("shader: %s",log);}return s;}
 void makeProgram(){GLuint v=shader(GL_VERTEX_SHADER,VS),f=shader(GL_FRAGMENT_SHADER,FS);program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);mvpLoc=glGetUniformLocation(program,"uMVP");colorLoc=glGetUniformLocation(program,"uColor");}
+void makeSphereInstanceProgram(){GLuint v=shader(GL_VERTEX_SHADER,IVS),f=shader(GL_FRAGMENT_SHADER,IFS);sphereInstanceProgram=glCreateProgram();glAttachShader(sphereInstanceProgram,v);glAttachShader(sphereInstanceProgram,f);glLinkProgram(sphereInstanceProgram);glDeleteShader(v);glDeleteShader(f);sphereVpLoc=glGetUniformLocation(sphereInstanceProgram,"uVP");}
 Mesh mesh(const std::vector<Vertex>&v,GLenum mode=GL_TRIANGLES){Mesh m;m.mode=mode;m.count=(GLsizei)v.size();glGenVertexArrays(1,&m.vao);glGenBuffers(1,&m.vbo);glBindVertexArray(m.vao);glBindBuffer(GL_ARRAY_BUFFER,m.vbo);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)0);glBindVertexArray(0);return m;}
 Mesh makeSphere(){std::vector<Vertex>v;const int rings=12,segs=16;for(int i=0;i<rings;i++){float a1=-1.5707963f+3.1415926f*i/rings,a2=-1.5707963f+3.1415926f*(i+1)/rings;for(int j=0;j<segs;j++){float b1=6.2831853f*j/segs,b2=6.2831853f*(j+1)/segs;auto p=[](float a,float b){return Vertex{std::cos(a)*std::cos(b),std::sin(a),std::cos(a)*std::sin(b)};};Vertex p1=p(a1,b1),p2=p(a2,b1),p3=p(a2,b2),p4=p(a1,b2);v.insert(v.end(),{p1,p2,p3,p1,p3,p4});}}return mesh(v);}
 Mesh makeBodyMesh(const float*ys,const float*rx,const float*rz,int rings){
@@ -137,10 +144,38 @@ Mesh makeShortsMesh(){
  return makeBodyMesh(y,x,z,2);
 }
 void draw(const Mesh&m,const std::array<float,16>&vp,const std::array<float,16>&mod,float r,float g,float b,float a=1){auto mvp=mul(vp,mod);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,mvp.data());glUniform4f(colorLoc,r,g,b,a);glBindVertexArray(m.vao);glDrawArrays(m.mode,0,m.count);}
-void drawLimb(const std::array<float,16>&vp,V3 origin,float yaw,V3 from,V3 to,float radius,float r,float g,float b){
+void queueSphere(const std::array<float,16>&mod,float r,float g,float b,float a=1.0f){
+ SphereInstance instance{};instance.model=mod;instance.color[0]=r;instance.color[1]=g;instance.color[2]=b;instance.color[3]=a;
+ sphereInstances.push_back(instance);
+}
+void flushSphereInstances(const std::array<float,16>&vp){
+ if(sphereInstances.empty())return;
+ glUseProgram(sphereInstanceProgram);
+ glUniformMatrix4fv(sphereVpLoc,1,GL_FALSE,vp.data());
+ glBindVertexArray(sphereMesh.vao);
+ glBindBuffer(GL_ARRAY_BUFFER,sphereInstanceVbo);
+ glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(sphereInstances.size()*sizeof(SphereInstance)),sphereInstances.data(),GL_DYNAMIC_DRAW);
+ for(GLuint column=0;column<4;column++){
+  GLuint location=1+column;
+  glEnableVertexAttribArray(location);
+  glVertexAttribPointer(location,4,GL_FLOAT,GL_FALSE,sizeof(SphereInstance),
+      reinterpret_cast<const void*>(offsetof(SphereInstance,model)+sizeof(float)*4*column));
+  glVertexAttribDivisor(location,1);
+ }
+ glEnableVertexAttribArray(5);
+ glVertexAttribPointer(5,4,GL_FLOAT,GL_FALSE,sizeof(SphereInstance),
+     reinterpret_cast<const void*>(offsetof(SphereInstance,color)));
+ glVertexAttribDivisor(5,1);
+ glDrawArraysInstanced(GL_TRIANGLES,0,sphereMesh.count,(GLsizei)sphereInstances.size());
+ glBindVertexArray(0);
+ glBindBuffer(GL_ARRAY_BUFFER,0);
+ sphereInstances.clear();
+}
+
+void drawLimb(V3 origin,float yaw,V3 from,V3 to,float radius,float r,float g,float b){
  V3 a=playerLocalPoint(origin,yaw,from.x,from.y,from.z);
  V3 c=playerLocalPoint(origin,yaw,to.x,to.y,to.z);
- draw(sphereMesh,vp,modelBetween(a,c,radius),r,g,b);
+ queueSphere(modelBetween(a,c,radius),r,g,b);
 }
 void line(std::vector<Vertex>&v,float x1,float z1,float x2,float z2){v.push_back({x1,.025f,z1});v.push_back({x2,.025f,z2});}
 void initField(){
@@ -149,7 +184,7 @@ void initField(){
  for(int i=0;i<48;i++){float a=6.2831853f*i/48;line(l,9*std::cos(a),9*std::sin(a),9*std::cos(a+6.2831853f/48),9*std::sin(a+6.2831853f/48));}
  line(l,-34,-20,-18,-20);line(l,-18,-20,-18,20);line(l,-18,20,-34,20);
  line(l,34,-20,18,-20);line(l,18,-20,18,20);line(l,18,20,34,20);
- lineMesh=mesh(l,GL_LINES);sphereMesh=makeSphere();torsoMesh=makeTorsoMesh();shortsMesh=makeShortsMesh();
+ lineMesh=mesh(l,GL_LINES);sphereMesh=makeSphere();glGenBuffers(1,&sphereInstanceVbo);torsoMesh=makeTorsoMesh();shortsMesh=makeShortsMesh();
  std::vector<Vertex> stands={
  {-42,0,-58},{-36,0,-58},{-36,7,-58},{-42,7,-58},{-42,0,58},{-36,0,58},{-36,7,58},{-42,7,58},
  {36,0,-58},{42,0,-58},{42,7,-58},{36,7,-58},{36,0,58},{42,0,58},{42,7,58},{36,7,58},
@@ -257,24 +292,24 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,
  const float armLift=celebrating?.34f:0.0f;
  draw(torsoMesh,vp,model(p.x,p.y+1.08f*h,p.z,.30f*athletic,.78f*h,.22f,yaw),r,g,b);
  V3 chestBand=playerLocalPoint(p,yaw,0.0f,1.12f*h,-.211f);
- draw(sphereMesh,vp,model(chestBand.x,chestBand.y,chestBand.z,.215f*athletic,.035f*h,.024f),trim.x,trim.y,trim.z);
+ queueSphere(model(chestBand.x,chestBand.y,chestBand.z,.215f*athletic,.035f*h,.024f),trim.x,trim.y,trim.z);
  V3 crest=playerLocalPoint(p,yaw,-.17f*athletic,1.28f*h,-.215f);
- draw(sphereMesh,vp,model(crest.x,crest.y,crest.z,.045f,.052f,.025f),.94f,.96f,.98f);
- draw(sphereMesh,vp,model(p.x,p.y+1.035f*h,p.z-.187f,.018f,.27f*h,.014f,yaw),.92f,.94f,.86f);
+ queueSphere(model(crest.x,crest.y,crest.z,.045f,.052f,.025f),.94f,.96f,.98f);
+ queueSphere(model(p.x,p.y+1.035f*h,p.z-.187f,.018f,.27f*h,.014f,yaw),.92f,.94f,.86f);
  draw(shortsMesh,vp,model(p.x,p.y+.70f*h,p.z,.235f*athletic,.25f*h,.19f,yaw),shorts.x,shorts.y,shorts.z);
- draw(sphereMesh,vp,model(p.x,p.y+1.43f*h,p.z,.075f*h,.10f*h,.075f*h,yaw),.78f,.58f,.46f);
- draw(sphereMesh,vp,model(p.x,p.y+1.57f*h,p.z,.145f*h,.17f*h,.14f*h),.88f,.72f,.58f);
- draw(sphereMesh,vp,model(p.x,p.y+1.70f*h,p.z+.018f,.145f*h,.052f*h,.145f*h),.10f,.075f,.055f);
+ queueSphere(model(p.x,p.y+1.43f*h,p.z,.075f*h,.10f*h,.075f*h,yaw),.78f,.58f,.46f);
+ queueSphere(model(p.x,p.y+1.57f*h,p.z,.145f*h,.17f*h,.14f*h),.88f,.72f,.58f);
+ queueSphere(model(p.x,p.y+1.70f*h,p.z+.018f,.145f*h,.052f*h,.145f*h),.10f,.075f,.055f);
  for(int side=-1;side<=1;side+=2){
   float sx=.265f*(float)side*athletic;
   V3 shoulder{sx,1.30f*h,0.0f};
   V3 elbow{sx*1.20f,(1.02f+armLift*.55f)*h,armSwing*(float)side};
   V3 wrist{sx*1.27f,(.80f+armLift)*h,armSwing*1.45f*(float)side};
   if(celebrating){elbow.y=1.48f*h;wrist.y=1.68f*h;elbow.z=armSwing*(float)side;wrist.z=armSwing*1.25f*(float)side;}
-  drawLimb(vp,p,yaw,shoulder,elbow,.092f,r,g,b);
+  drawLimb(p,yaw,shoulder,elbow,.092f,r,g,b);
   drawLimb(vp,p,yaw,elbow,wrist,.061f,.88f,.72f,.58f);
   V3 hand=playerLocalPoint(p,yaw,wrist.x,wrist.y-.035f*h,wrist.z);
-  draw(sphereMesh,vp,model(hand.x,hand.y,hand.z,.062f,.068f,.06f),.88f,.72f,.58f);
+  queueSphere(model(hand.x,hand.y,hand.z,.062f,.068f,.06f),.88f,.72f,.58f);
  }
  for(int side=-1;side<=1;side+=2){
   float sx=.115f*(float)side;
@@ -288,12 +323,12 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,
   drawLimb(vp,p,yaw,hip,knee,.105f,.12f,.13f,.15f);
   drawLimb(vp,p,yaw,knee,ankle,.073f,socks.x,socks.y,socks.z);
   V3 footWorld=playerLocalPoint(p,yaw,foot.x,foot.y,foot.z);
-  draw(sphereMesh,vp,model(footWorld.x,footWorld.y,footWorld.z,.09f,.055f,.16f,yaw),.055f,.06f,.065f);
+  queueSphere(model(footWorld.x,footWorld.y,footWorld.z,.09f,.055f,.16f,yaw),.055f,.06f,.065f);
  }
  if(goalkeeper){
   for(int side=-1;side<=1;side+=2){
    V3 glove=playerLocalPoint(p,yaw,.39f*(float)side,.91f*h,0);
-   draw(sphereMesh,vp,model(glove.x,glove.y,glove.z,.095f,.09f,.10f),.94f,.94f,.90f);
+   queueSphere(model(glove.x,glove.y,glove.z,.095f,.09f,.10f),.94f,.94f,.90f);
   }
  }
 }
@@ -652,7 +687,7 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);makeProgram();makeSphereInstanceProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
@@ -732,7 +767,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFr
   drawPlayer(vp,players[(size_t)i],i<11,yaw,i,playerMotion[(size_t)i],playerAnimationPhase[(size_t)i]);
  }
  renderAnimationReady=true;
- draw(sphereMesh,vp,model(ballX,ballY,ballZ,.22f,.22f,.22f),.96f,.96f,.92f);
+ queueSphere(model(ballX,ballY,ballZ,.22f,.22f,.22f),.96f,.96f,.92f);
+ flushSphereInstances(vp);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeTouch(JNIEnv*,jclass,jfloat x,jfloat y,jint action,jint pointerId,jint w,jint h){
  std::lock_guard<std::mutex> lock(stateMutex);
