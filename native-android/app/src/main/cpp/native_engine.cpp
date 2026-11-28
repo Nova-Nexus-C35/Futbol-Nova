@@ -307,7 +307,7 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,
   V3 wrist{sx*1.27f,(.80f+armLift)*h,armSwing*1.45f*(float)side};
   if(celebrating){elbow.y=1.48f*h;wrist.y=1.68f*h;elbow.z=armSwing*(float)side;wrist.z=armSwing*1.25f*(float)side;}
   drawLimb(p,yaw,shoulder,elbow,.092f,r,g,b);
-  drawLimb(vp,p,yaw,elbow,wrist,.061f,.88f,.72f,.58f);
+  drawLimb(p,yaw,elbow,wrist,.061f,.88f,.72f,.58f);
   V3 hand=playerLocalPoint(p,yaw,wrist.x,wrist.y-.035f*h,wrist.z);
   queueSphere(model(hand.x,hand.y,hand.z,.062f,.068f,.06f),.88f,.72f,.58f);
  }
@@ -320,8 +320,8 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,
   V3 knee{sx*1.12f,(.39f+lift)*h,kneeZ};
   V3 ankle{sx*1.08f,(.16f+lift)*h,ankleZ};
   V3 foot{sx*1.08f,(.075f+lift)*h,ankleZ-.12f};
-  drawLimb(vp,p,yaw,hip,knee,.105f,.12f,.13f,.15f);
-  drawLimb(vp,p,yaw,knee,ankle,.073f,socks.x,socks.y,socks.z);
+  drawLimb(p,yaw,hip,knee,.105f,.12f,.13f,.15f);
+  drawLimb(p,yaw,knee,ankle,.073f,socks.x,socks.y,socks.z);
   V3 footWorld=playerLocalPoint(p,yaw,foot.x,foot.y,foot.z);
   queueSphere(model(footWorld.x,footWorld.y,footWorld.z,.09f,.055f,.16f,yaw),.055f,.06f,.065f);
  }
@@ -687,7 +687,7 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);makeProgram();makeSphereInstanceProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;sphereInstances.clear();broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);makeProgram();makeSphereInstanceProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
