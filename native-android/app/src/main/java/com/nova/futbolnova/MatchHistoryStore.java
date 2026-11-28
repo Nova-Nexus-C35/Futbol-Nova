@@ -19,7 +19,7 @@ final class MatchHistoryStore {
 
     boolean recordFinalResult(String homeId, String homeName, String awayId, String awayName,
                               String stadiumId, String stadiumName, int homeScore, int awayScore,
-                              int minutesPerHalf, long playedAtMillis) {
+                              int minutesPerHalf, JSONObject statistics, long playedAtMillis) {
         try {
             JSONObject entry = new JSONObject();
             entry.put("home_team_id", homeId);
@@ -31,6 +31,7 @@ final class MatchHistoryStore {
             entry.put("home_score", homeScore);
             entry.put("away_score", awayScore);
             entry.put("minutes_per_half", minutesPerHalf);
+            entry.put("statistics", statistics == null ? new JSONObject() : statistics);
             entry.put("played_at", playedAtMillis);
 
             JSONArray old = new JSONArray(preferences.getString(KEY_RESULTS, "[]"));
