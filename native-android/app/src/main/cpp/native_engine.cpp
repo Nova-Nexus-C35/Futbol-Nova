@@ -334,6 +334,7 @@ void updateKeeper(int team,float dt){
   maxZ=homeDefendsNegative?51.0f:-48.8f;
  }
  players[profile].z=std::clamp(players[profile].z,minZ,maxZ);
+ playerFacing[profile]=futbolnova::facingYawFromVelocity(ballX-players[profile].x,ballZ-players[profile].z,playerFacing[profile],.001f);
  float reactionWindow=.32f+.30f*reflexes;
  float diveReach=.80f+.85f*diving;
  if(state.diveTimer<=0.0f && ballComing && interceptTime>=0.0f &&
