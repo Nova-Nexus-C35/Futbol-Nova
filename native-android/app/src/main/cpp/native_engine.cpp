@@ -33,6 +33,11 @@ V3 stadiumSeatColor{.055f,.085f,.12f};
 V3 stadiumAccentColor{.0f,.81f,.91f};
 V3 stadiumRoofColor{.025f,.04f,.08f};
 V3 stadiumSecondaryColor{.75f,.79f,.84f};
+std::array<V3,2> teamKitShirt{V3{.06f,.10f,.21f},V3{.09f,.42f,.57f}};
+std::array<V3,2> teamKitTrim{V3{0.0f,.81f,.91f},V3{.78f,.83f,.87f}};
+std::array<V3,2> teamKitShorts{V3{.025f,.04f,.08f},V3{.08f,.16f,.23f}};
+std::array<V3,2> teamKitSocks{V3{0.0f,.81f,.91f},V3{.78f,.83f,.87f}};
+std::array<V3,2> teamKitKeeper{V3{.95f,.83f,.25f},V3{.91f,.52f,.17f}};
 // Broadcast-style sideline camera: its state is smoothed in the render loop so
 // the view follows play without snapping to the controlled player's shoulder.
 V3 broadcastCameraEye{},broadcastCameraFocus{};
@@ -231,7 +236,10 @@ void updateGoalSequence(float dt){
 }
 void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,float motion,float phase){
  bool goalkeeper=(slot%11)==0;
- float r=goalkeeper?.92f:(home?.10f:.86f),g=goalkeeper?.72f:(home?.68f:.16f),b=goalkeeper?.12f:(home?.20f:.19f);
+ int team=home?0:1;
+ V3 shirt=goalkeeper?teamKitKeeper[(size_t)team]:teamKitShirt[(size_t)team];
+ V3 trim=teamKitTrim[(size_t)team],shorts=teamKitShorts[(size_t)team],socks=teamKitSocks[(size_t)team];
+ float r=shirt.x,g=shirt.y,b=shirt.z;
  float dive=(goalkeeper?keepers[(size_t)(slot/11)].diveTimer:0.0f);
  if(goalkeeper){p.x+=keepers[(size_t)(slot/11)].diveX*(dive>0?.48f:0.0f);p.y+=dive>0?std::sin((.48f-dive)/.48f*3.14159f)*.30f:0.0f;}
  float h=std::clamp(playerHeight[slot]/175.0f,.92f,1.08f);
@@ -245,8 +253,12 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,
  const float armSwing=std::sin(gait+3.14159f)*(.17f*motion);
  const float armLift=celebrating?.34f:0.0f;
  draw(torsoMesh,vp,model(p.x,p.y+1.08f*h,p.z,.30f*athletic,.78f*h,.22f,yaw),r,g,b);
+ V3 chestBand=playerLocalPoint(p,yaw,0.0f,1.12f*h,-.211f);
+ draw(sphereMesh,vp,model(chestBand.x,chestBand.y,chestBand.z,.215f*athletic,.035f*h,.024f),trim.x,trim.y,trim.z);
+ V3 crest=playerLocalPoint(p,yaw,-.17f*athletic,1.28f*h,-.215f);
+ draw(sphereMesh,vp,model(crest.x,crest.y,crest.z,.045f,.052f,.025f),.94f,.96f,.98f);
  draw(sphereMesh,vp,model(p.x,p.y+1.035f*h,p.z-.187f,.018f,.27f*h,.014f,yaw),.92f,.94f,.86f);
- draw(shortsMesh,vp,model(p.x,p.y+.70f*h,p.z,.235f*athletic,.25f*h,.19f,yaw),.055f,.065f,.075f);
+ draw(shortsMesh,vp,model(p.x,p.y+.70f*h,p.z,.235f*athletic,.25f*h,.19f,yaw),shorts.x,shorts.y,shorts.z);
  draw(sphereMesh,vp,model(p.x,p.y+1.43f*h,p.z,.075f*h,.10f*h,.075f*h,yaw),.78f,.58f,.46f);
  draw(sphereMesh,vp,model(p.x,p.y+1.57f*h,p.z,.145f*h,.17f*h,.14f*h),.88f,.72f,.58f);
  draw(sphereMesh,vp,model(p.x,p.y+1.70f*h,p.z+.018f,.145f*h,.052f*h,.145f*h),.10f,.075f,.055f);
@@ -271,7 +283,7 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,
   V3 ankle{sx*1.08f,(.16f+lift)*h,ankleZ};
   V3 foot{sx*1.08f,(.075f+lift)*h,ankleZ-.12f};
   drawLimb(vp,p,yaw,hip,knee,.105f,.12f,.13f,.15f);
-  drawLimb(vp,p,yaw,knee,ankle,.073f,.92f,.93f,.90f);
+  drawLimb(vp,p,yaw,knee,ankle,.073f,socks.x,socks.y,socks.z);
   V3 footWorld=playerLocalPoint(p,yaw,foot.x,foot.y,foot.z);
   draw(sphereMesh,vp,model(footWorld.x,footWorld.y,footWorld.z,.09f,.055f,.16f,yaw),.055f,.06f,.065f);
  }
@@ -647,6 +659,20 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSe
  stadiumAccentColor=unpack(accent);
  stadiumRoofColor=unpack(roof);
  stadiumSecondaryColor=unpack(secondary);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetTeamKit(
+    JNIEnv*,jclass,jint team,jint shirt,jint trim,jint shorts,jint socks,jint keeper){
+ if(team<0||team>1)return;
+ auto unpack=[](jint color)->V3{
+  return {((color>>16)&0xff)/255.0f,((color>>8)&0xff)/255.0f,(color&0xff)/255.0f};
+ };
+ std::lock_guard<std::mutex> lock(stateMutex);
+ const size_t index=(size_t)team;
+ teamKitShirt[index]=unpack(shirt);
+ teamKitTrim[index]=unpack(trim);
+ teamKitShorts[index]=unpack(shorts);
+ teamKitSocks[index]=unpack(socks);
+ teamKitKeeper[index]=unpack(keeper);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeResize(JNIEnv*,jobject,jint w,jint h){screenW=std::max(1,(int)w);screenH=std::max(1,(int)h);glViewport(0,0,screenW,screenH);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFrame(JNIEnv*,jobject){
