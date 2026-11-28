@@ -195,3 +195,11 @@ Referencias públicas revisadas: `the3deer/android-3D-model-viewer` y `the3deer/
 - [x] Al pausar, limpia el acumulador y evita saltos de tiempo al reanudar.
 - [x] Test host C++ para 60/30 FPS, tiempo fraccional, reset, delta inválido y límite de recuperación.
 - [ ] Semilla reproducible, escenarios headless, pruebas de colisiones y calibración en dispositivo.
+
+
+### Render instanciado de futbolistas — 2026-11-28
+
+- [x] Cola de instancias con matriz de transformación y color por pieza.
+- [x] Una llamada `glDrawArraysInstanced` para articulaciones, extremidades, cabeza, manos, botas, guantes, detalles de camiseta y balón.
+- [x] Torso y pantalón siguen usando mallas dedicadas; se mantiene el fallback procedural y no se introduce un motor externo completo.
+- [ ] Medir draw calls, FPS, memoria GPU y temperatura en el dispositivo Android objetivo.
