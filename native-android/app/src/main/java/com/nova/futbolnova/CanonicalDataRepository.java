@@ -20,6 +20,7 @@ final class CanonicalDataRepository {
         final String id, name, competitionId, division;
         final String stadiumId, stadiumName;
         final int stadiumSeatingColor, stadiumAccentColor, stadiumRoofColor, stadiumSecondaryAccentColor;
+        final int kitShirtColor, kitAccentColor, kitShortsColor, kitSockColor, kitGoalkeeperColor;
         final JSONArray players;
         Team(String id, String name, String competitionId, String division, JSONArray players, JSONObject originalClub) {
             this.id=id; this.name=name; this.competitionId=competitionId; this.division=division; this.players=players;
@@ -30,6 +31,33 @@ final class CanonicalDataRepository {
             stadiumAccentColor=parseColor(stadium==null?"":stadium.optString("accent",""),0xFFB8E85A);
             stadiumRoofColor=parseColor(stadium==null?"":stadium.optString("roof",""),0xFF10242B);
             stadiumSecondaryAccentColor=parseColor(stadium==null?"":stadium.optString("secondary_accent",""),0xFFE4ECEE);
+            JSONObject identity=originalClub==null?null:originalClub.optJSONObject("identity");
+            JSONArray primary=identity==null?null:identity.optJSONArray("primary_colors");
+            JSONObject kits=originalClub==null?null:originalClub.optJSONObject("kits");
+            JSONObject homeKit=kits==null?null:kits.optJSONObject("home");
+            JSONObject keeperKit=kits==null?null:kits.optJSONObject("goalkeeper");
+            String homeBase=homeKit==null?"":homeKit.optString("base","");
+            int firstPrimary=primary==null?stadiumSeatingColor:parseColorToken(primary.optString(0,""),stadiumSeatingColor);
+            int secondPrimary=primary==null?stadiumAccentColor:parseColorToken(primary.optString(1,""),stadiumAccentColor);
+            kitShirtColor=parseColorToken(homeBase,stadium==null?firstPrimary:stadiumSeatingColor);
+            kitAccentColor=parseColorToken(primary==null?"":primary.optString(homeBase.isEmpty()?0:1,""),secondPrimary);
+            kitShortsColor=stadiumRoofColor;
+            kitSockColor=kitAccentColor;
+            kitGoalkeeperColor=parseColorToken(keeperKit==null?"":keeperKit.optString("base",""),0xFFF2D34F);
+        }
+        private static int parseColorToken(String value,int fallback) {
+            if(value==null||value.isEmpty())return fallback;
+            if(value.startsWith("#"))return parseColor(value,fallback);
+            switch(value.toLowerCase(java.util.Locale.ROOT)){
+                case "deep_navy": return 0xFF101B35;
+                case "river_blue": return 0xFF176A91;
+                case "silver": return 0xFFC7D3DE;
+                case "white": return 0xFFFFFFFF;
+                case "cyan": return 0xFF00CFE8;
+                case "signal_yellow": return 0xFFF2D34F;
+                case "amber": return 0xFFE8A33A;
+                default: return fallback;
+            }
         }
         private static int parseColor(String value,int fallback) {
             try { return value!=null&&value.startsWith("#")?Color.parseColor(value):fallback; }
