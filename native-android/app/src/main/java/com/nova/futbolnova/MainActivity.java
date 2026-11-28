@@ -289,7 +289,11 @@ public final class MainActivity extends Activity {
             });setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);}
     }
     @Override protected void onPause(){
-        if(matchRunning){lifecyclePausedMatch=true;nativePause(true);}
+        if(matchRunning){
+            lifecyclePausedMatch=true;
+            nativePause(true);
+            if(scoreRefresh!=null)matchUiHandler.removeCallbacks(scoreRefresh);
+        }
         if(game!=null)game.onPause();
         super.onPause();
     }
@@ -298,7 +302,11 @@ public final class MainActivity extends Activity {
         if(game!=null)game.onResume();
         if(lifecyclePausedMatch){
             lifecyclePausedMatch=false;
-            if(matchRunning&&!userPausedMatch)nativePause(false);
+            int phase=nativeGetMatchPhase();
+            if(matchRunning&&MatchLifecyclePolicy.shouldResume(phase,userPausedMatch)){
+                nativePause(false);
+                if(scoreRefresh!=null)matchUiHandler.post(scoreRefresh);
+            }
         }
     }
     private static native void nativeInit();
