@@ -174,3 +174,18 @@ Esto reduce aproximadamente de cientos de envíos individuales de primitivas a u
 - ZIP de artefacto: 3,536,657 bytes; SHA-256 `8af0ea4b663e488372f5e7d69fd175737b71805286c8c118013a0ed06e3a8db6`.
 - El APK contiene `lib/arm64-v8a/libfutbolnova.so` (531,952 bytes).
 - Sigue pendiente instalación, inspección visual y medición en teléfono real; el éxito de CI no equivale a validar jugabilidad.
+
+
+## 11. Parser glTF 2.0/GLB integrado y compilado
+
+Se incorporó `cgltf 1.15` desde `jkuhlmann/cgltf` bajo licencia MIT, conservando su aviso en `native-android/app/src/main/cpp/third_party/cgltf/LICENSE`. CMake compila la implementación dentro de `libfutbolnova.so`. `GltfAssetPipeline.h` expone inspección de datos glTF en memoria, validación y recuento de nodos, mallas, skins, animaciones y materiales. La prueba host acepta una escena glTF 2.0 mínima y rechaza contenido malformado o vacío.
+
+**Límite importante:** ya existe el parser integrado y compilado, pero todavía no se ha creado/seleccionado un GLB humano de fútbol con licencia confirmada ni está implementado el upload de vértices, skinning GPU, retargeting, materiales PBR o reproducción de clips. Los jugadores del partido siguen usando el humanoide procedural y el renderer instanciado.
+
+### Evidencia de esta compilación
+
+- Commit de código: `ca06fe9d0b1b535968779a43948da7d364611703`.
+- CI: [run 46196030048](https://github.com/Nova-Nexus-C35/Futbol-Nova/actions/runs/46196030048), todos los pasos en PASS, incluyendo test host de cgltf, CMake/NDK, JUnit, APK y verificación ARM64.
+- Artefacto GitHub: ID `15283621965`, ZIP 3,567,897 bytes, SHA-256 `cffab2c430863c1c7d1e83d96adc2ce579129c327345c4140b3b9a101921ffdf`, vence 2026-12-12.
+- APK: 4,081,632 bytes; SHA-256 `823d98a23ab455ddcd37802b7d8641622f5e2cb1c5dcb9a6639b3e2d907d8163`.
+- Biblioteca ARM64: `lib/arm64-v8a/libfutbolnova.so`, 657,416 bytes.
