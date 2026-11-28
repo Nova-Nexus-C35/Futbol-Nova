@@ -238,14 +238,18 @@ public final class MainActivity extends Activity {
             nativePause(true);
             new AlertDialog.Builder(this).setTitle("Partido pausado")
                 .setItems(new String[]{"Reanudar","Salir del partido"},(d,w)->{
-                    if(w==0){userPausedMatch=false;nativePause(false);}
+                    if(w==0){userPausedMatch=false;resumeMatchIfAllowed();}
                     else returnToMenu();
                 })
-                .setOnCancelListener(d->{userPausedMatch=false;nativePause(false);})
+                .setOnCancelListener(d->{userPausedMatch=false;resumeMatchIfAllowed();})
                 .show();
         });
         FrameLayout.LayoutParams pp=new FrameLayout.LayoutParams(dp(112),dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);gameRoot.addView(pause,pp);
         root.addView(gameRoot);
+    }
+    private void resumeMatchIfAllowed(){
+        if(!lifecyclePausedMatch&&MatchLifecyclePolicy.shouldResume(nativeGetMatchPhase(),userPausedMatch))
+            nativePause(false);
     }
     private void showHalfTimeDialog(){
         new AlertDialog.Builder(this).setTitle("DESCANSO")
