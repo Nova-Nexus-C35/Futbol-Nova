@@ -32,6 +32,10 @@ V3 stadiumSeatColor{.055f,.085f,.12f};
 V3 stadiumAccentColor{.0f,.81f,.91f};
 V3 stadiumRoofColor{.025f,.04f,.08f};
 V3 stadiumSecondaryColor{.75f,.79f,.84f};
+// Broadcast-style sideline camera: its state is smoothed in the render loop so
+// the view follows play without snapping to the controlled player's shoulder.
+V3 broadcastCameraEye{},broadcastCameraFocus{};
+bool broadcastCameraReady=false;
 std::array<V3,22> players{};
 std::array<float,22> playerHeight{};
 std::array<float,22> playerPace{};
@@ -553,7 +557,7 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;broadcastCameraReady=false;makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
@@ -576,7 +580,21 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFr
  }
  glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glUseProgram(program);
  float aspect=(float)screenW/(float)screenH;auto proj=perspective(.92f,aspect,.1f,180.0f);
- V3 eye{playerX-std::sin(playerYaw)*18.0f,10.5f,playerZ+std::cos(playerYaw)*18.0f},center{ballX*.40f+playerX*.60f,1.0f,ballZ*.40f+playerZ*.60f};auto vp=mul(proj,lookAt(eye,center,{0,1,0}));
+ // FIFA-style broadcast framing: look across the pitch from the sideline,
+  // track the ball/player action and smooth camera motion to avoid jitter.
+  V3 target{ballX*.72f+playerX*.28f,0.0f,ballZ*.82f+playerZ*.18f};
+  V3 desiredEye{target.x-52.0f,28.0f,target.z+12.0f};
+  if(!broadcastCameraReady){broadcastCameraEye=desiredEye;broadcastCameraFocus=target;broadcastCameraReady=true;}
+  else{
+   const float cameraBlend=1.0f-std::exp(-dt*2.6f);
+   broadcastCameraEye.x+=(desiredEye.x-broadcastCameraEye.x)*cameraBlend;
+   broadcastCameraEye.y+=(desiredEye.y-broadcastCameraEye.y)*cameraBlend;
+   broadcastCameraEye.z+=(desiredEye.z-broadcastCameraEye.z)*cameraBlend;
+   broadcastCameraFocus.x+=(target.x-broadcastCameraFocus.x)*cameraBlend;
+   broadcastCameraFocus.y+=(target.y-broadcastCameraFocus.y)*cameraBlend;
+   broadcastCameraFocus.z+=(target.z-broadcastCameraFocus.z)*cameraBlend;
+  }
+  auto vp=mul(proj,lookAt(broadcastCameraEye,broadcastCameraFocus,{0,1,0}));
  draw(standMesh,vp,model(0,0,0,1,1,1),stadiumSeatColor.x,stadiumSeatColor.y,stadiumSeatColor.z);
  draw(roofMesh,vp,identity(),stadiumRoofColor.x,stadiumRoofColor.y,stadiumRoofColor.z);
  draw(stadiumAccentMesh,vp,identity(),stadiumAccentColor.x,stadiumAccentColor.y,stadiumAccentColor.z);
