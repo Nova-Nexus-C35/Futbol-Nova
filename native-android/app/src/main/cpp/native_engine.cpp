@@ -500,6 +500,7 @@ void update(float dt){
    float d2=ox*ox+oz*oz;
    if(d2<radius*radius && ballY<verticalLimit && ballY>.12f){
     lastTouchTeam=i<11?0:1;
+    if(i!=0&&i!=11&&activeShotOnTarget)activeShotOnTarget=false;
     float d=std::sqrt(std::max(d2,.0001f));
     float nx, nz;
     if(d<.01f){float vl=std::max(.01f,ballSpeed);nx=-ballVX/vl;nz=-ballVZ/vl;}
