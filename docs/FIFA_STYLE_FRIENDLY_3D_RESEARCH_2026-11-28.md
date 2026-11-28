@@ -28,6 +28,18 @@ Se sustituyó la cámara cercana al hombro por una cámara lateral elevada de re
 
 La prueba estática de integración exige que el renderer use esta cámara suavizada. La cámara no reemplaza la prueba visual en un teléfono: el encuadre, el tamaño de los futbolistas y la tasa de fotogramas deben verificarse con la APK.
 
+### Primera iteración de futbolistas articulados (2026-11-28)
+
+Se reemplazó el dibujo de brazos y piernas como óvalos independientes por segmentos articulados entre puntos de hombro, codo, muñeca, cadera, rodilla y tobillo. Cada segmento se orienta en 3D entre sus articulaciones. Cabeza, cuello, torso, pantalón, medias y botas mantienen proporciones derivadas de la altura y atributos del jugador.
+
+- Cada uno de los 22 futbolistas mantiene fase y mezcla de movimiento independientes.
+- La velocidad se estima a partir del desplazamiento real entre fotogramas; esa velocidad controla la intensidad de la zancada.
+- Las piernas alternan el paso y los brazos realizan contrabalanceo; el movimiento se detiene cuando el partido está pausado.
+- Se conserva la celebración y la apariencia diferenciada de los porteros.
+- La prueba estática comprueba la presencia de articulaciones y la conexión de animación con los 22 actores.
+
+**Límite de esta iteración:** es un esqueleto procedural articulado construido con primitivas 3D, no un modelo humano de alta fidelidad con malla skinned, huesos importados, texturas ni clips mocap. El siguiente paso es añadir un pipeline glTF/GLB con un modelo humano original o con licencia verificada y animaciones de fútbol, manteniendo el fallback procedural para dispositivos de menor capacidad.
+
 ## 3. Repositorios públicos inspeccionados
 
 | Repositorio | Código/áreas inspeccionadas | Licencia comprobada | Aprendizaje para Fútbol Nova | Decisión |
@@ -73,7 +85,8 @@ El runtime sigue offline-first y el paquete base conserva el amistoso local. La 
 - [ ] Validar FPS y legibilidad de jugadores en Android ARM64.
 
 ### Fase B — Jugadores humanos y animaciones
-- [ ] Definir esqueleto humano estándar y contrato de retargeting.
+- [x] Primera estructura procedural articulada con hombro/codo/muñeca y cadera/rodilla/tobillo; fase de movimiento por futbolista.
+- [ ] Definir esqueleto humano estándar y contrato de retargeting para modelos importados.
 - [ ] Añadir cargador glTF 2.0/GLB y materiales de equipación.
 - [ ] Skinning GPU con fallback CPU según capacidades GLES.
 - [ ] Clips originales: idle, caminar, trotar, sprint, frenar, girar, primer toque, conducción, pase, tiro, cabeceo, entrada, caída, levantarse, portero y celebración.
@@ -111,4 +124,4 @@ El runtime sigue offline-first y el paquete base conserva el amistoso local. La 
 
 Amistosos no se declara terminado por mostrar 22 figuras o compilar la APK. Debe permitir seleccionar dos plantillas válidas, entrar a un estadio 3D reconocible, controlar futbolistas con respuesta inmediata, jugar contra una IA funcional, marcar goles, ejecutar reglas y reinicios, completar ambos tiempos y volver a jugar sin conexión en un Android real.
 
-**Estado de esta entrega:** primera mejora de cámara implementada en código y prueba estática añadida. No se afirma que el modo ya tenga gráficos equivalentes a FIFA, modelos humanos animados ni validación física en teléfono.
+**Estado de esta entrega:** cámara de retransmisión y primera iteración de futbolistas procedurales articulados implementadas en código con pruebas estáticas. Aún no hay modelos humanos skinned de alta fidelidad, animaciones importadas, gráficos equivalentes a FIFA ni validación física/visual en teléfono.
