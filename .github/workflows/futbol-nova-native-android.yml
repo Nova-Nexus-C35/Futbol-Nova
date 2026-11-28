@@ -47,6 +47,11 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp tools/test_player_motion_policy.cpp -o "$RUNNER_TEMP/test_player_motion_policy"
           "$RUNNER_TEMP/test_player_motion_policy"
+      - name: Test fixed-step match clock (host C++)
+        shell: bash
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp tools/test_fixed_step_clock.cpp -o "$RUNNER_TEMP/test_fixed_step_clock"
+          "$RUNNER_TEMP/test_fixed_step_clock"
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
