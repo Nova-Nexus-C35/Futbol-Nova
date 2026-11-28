@@ -186,3 +186,12 @@ El catálogo se muestra como `habilidades catalogadas (no integradas)` y `técni
 - [ ] Validación visual, FPS, memoria, temperatura y partido completo en Android físico.
 
 Referencias públicas revisadas: `the3deer/android-3D-model-viewer` y `the3deer/android-3D-engine` (MIT), `jkuhlmann/cgltf` (MIT), `guillaumeblanc/ozz-animation` (MIT) y `KhronosGroup/glTF-Sample-Assets` (licencias por modelo). La documentación `docs/FIFA_STYLE_FRIENDLY_3D_RESEARCH_2026-11-28.md` registra los hallazgos y las decisiones de integración.
+
+
+### Paso fijo del partido — 2026-11-28
+
+- [x] El motor usa un acumulador de paso fijo de 1/60 s; no integra con delta variable de render.
+- [x] Limita la recuperación a cuatro pasos por fotograma y recorta acumulación después de una pausa prolongada para evitar espiral de carga.
+- [x] Al pausar, limpia el acumulador y evita saltos de tiempo al reanudar.
+- [x] Test host C++ para 60/30 FPS, tiempo fraccional, reset, delta inválido y límite de recuperación.
+- [ ] Semilla reproducible, escenarios headless, pruebas de colisiones y calibración en dispositivo.
