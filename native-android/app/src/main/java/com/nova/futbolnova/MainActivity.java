@@ -142,6 +142,13 @@ public final class MainActivity extends Activity {
                     result.optString("away_team_name","Visitante"),14,Color.WHITE,true));
                 history.addView(text(result.optString("stadium_name","Estadio")+
                     " · "+result.optInt("minutes_per_half",3)+" min/tiempo",11,0xFFB6C7CB,false));
+                org.json.JSONObject savedStats=result.optJSONObject("statistics");
+                org.json.JSONObject savedHome=savedStats==null?null:savedStats.optJSONObject("home");
+                org.json.JSONObject savedAway=savedStats==null?null:savedStats.optJSONObject("away");
+                if(savedHome!=null&&savedAway!=null)history.addView(text(
+                    "Tiros "+savedHome.optInt("shots",0)+"-"+savedAway.optInt("shots",0)+
+                    " · Pases intentados "+savedHome.optInt("passes_attempted",0)+"-"+savedAway.optInt("passes_attempted",0),
+                    11,0xFFB6C7CB,false));
             }
         }
         LinearLayout info=card();info.addView(text("BASE DE DATOS OFFLINE",17,0xFFB8E85A,true));
@@ -291,12 +298,31 @@ public final class MainActivity extends Activity {
             })
             .setNegativeButton("SALIR DEL PARTIDO",(d,w)->returnToMenu()).show();
     }
+    private org.json.JSONObject teamStatisticsSnapshot(int team){
+        org.json.JSONObject stats=new org.json.JSONObject();
+        try{
+            stats.put("shots",nativeGetMatchStat(team,0));
+            stats.put("shots_on_target",nativeGetMatchStat(team,1));
+            stats.put("goals",nativeGetMatchStat(team,2));
+            stats.put("goalkeeper_saves",nativeGetMatchStat(team,3));
+            stats.put("passes_attempted",nativeGetMatchStat(team,4));
+        }catch(org.json.JSONException ignored){}
+        return stats;
+    }
+    private org.json.JSONObject statisticsSnapshot(){
+        org.json.JSONObject snapshot=new org.json.JSONObject();
+        try{
+            snapshot.put("home",teamStatisticsSnapshot(0));
+            snapshot.put("away",teamStatisticsSnapshot(1));
+        }catch(org.json.JSONException ignored){}
+        return snapshot;
+    }
     private void saveFinalMatchResult(){
         if(currentMatchSaved||homeTeam==null||awayTeam==null)return;
         boolean saved=matchHistory.recordFinalResult(
             homeTeam.id,homeTeam.name,awayTeam.id,awayTeam.name,
             homeTeam.stadiumId,homeTeam.stadiumName,
-            nativeGetHomeScore(),nativeGetAwayScore(),matchMinutes,System.currentTimeMillis()
+            nativeGetHomeScore(),nativeGetAwayScore(),matchMinutes,statisticsSnapshot(),System.currentTimeMillis()
         );
         if(saved)currentMatchSaved=true;
         else toast("No se pudo guardar el resultado en el historial local.");
