@@ -57,6 +57,20 @@ require("stadiumSeatingColor" in repository and "stadiumRoofColor" in repository
         "team records must carry their stadium palette")
 require("homeTeam.stadiumName" in activity, "pre-match UI must display the selected home stadium")
 
+require("beginRestart(int type,int team,float x,float z)" in engine and "void updateRestart(float dt)" in engine,
+        "native engine must implement a timed restart state")
+require("lastTouchTeam==defendingTeam?2:3" in engine,
+        "goal-line restart must distinguish corner from goal kick using last touch")
+require("beginRestart(1,1-lastTouchTeam" in engine,
+        "sideline exit must award a throw-in to the opposing team")
+require("if(restartType==0)matchSeconds+=dt;" in engine,
+        "match clock must stop while a restart is being prepared")
+require("nativeGetRestartType" in activity and "nativeGetRestartType" in engine,
+        "restart state must be exposed through JNI")
+for label in ("SAQUE DE BANDA","CÓRNER","SAQUE DE META"):
+    require(label in activity, f"scoreboard must identify restart: {label}")
+
+
 history_store = (JAVA / "MatchHistoryStore.java").read_text(encoding="utf-8")
 require("SharedPreferences" in history_store and "MAX_RESULTS = 50" in history_store,
         "completed friendly history must persist offline with a bounded history size")
