@@ -33,9 +33,9 @@ La validación previa a la compilación está en `tools/validate_native_data.py`
 
 ## Estado real
 
-La rama de migración incorpora un shell Android nativo, navegación de cuatro pantallas, selección de plantillas cubanas y dos clubes originales de exhibición, controles táctiles y un prototipo de partido 3D con 22 actores procedurales, balón, cámara, marcador y reloj inicial. Es una base jugable en desarrollo, no un juego terminado.
+La rama de migración incorpora un shell Android nativo, navegación de cuatro pantallas, selección de plantillas cubanas y dos clubes originales de exhibición, controles táctiles y un prototipo de partido 3D con 22 actores procedurales articulados, orientación individual según movimiento, equipaciones basadas en paletas canónicas, balón, cámara de retransmisión, marcador y reloj inicial. Es una base jugable en desarrollo, no un juego terminado.
 
-Pendiente de completar y probar: modelos humanos y animaciones, porteros avanzados, árbitro, faltas, fueras de juego, saques, sustituciones, física completa, IA táctica, estadísticas, guardado versionado y reanudación de partidos/carreras, Manager, Leyenda, ligas/copas y prueba física en teléfonos Android. El historial offline de resultados de amistosos ya tiene una primera implementación local.
+Pendiente de completar y probar: cargador glTF/GLB, modelos humanos skinned de alta fidelidad y clips deportivos, cámara ajustable, iluminación/sombras/materiales, porteros avanzados, árbitro, faltas, fueras de juego, tiros libres/penaltis, sustituciones, física completa, IA táctica, pruebas de partido headless, guardado versionado y reanudación de partidos/carreras, Manager, Leyenda, ligas/copas y prueba física en teléfonos Android. El historial offline de resultados de amistosos ya tiene una primera implementación local.
 
 **No se declara una APK válida hasta que GitHub Actions compile, verifique el contenido ARM64 y se compruebe su instalación y funcionamiento en un dispositivo.**
 
