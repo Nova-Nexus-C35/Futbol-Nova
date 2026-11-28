@@ -140,7 +140,7 @@ require("Java_com_nova_futbolnova_MainActivity_nativeSetTeamKit" in engine and "
         "native renderer must retain per-team shirt and goalkeeper colors")
 require("V3 chestBand=playerLocalPoint(" in engine and "V3 crest=playerLocalPoint(" in engine,
         "player kit renderer must show chest trim and crest details")
-require("drawLimb(vp,p,yaw,knee,ankle,.073f,socks.x,socks.y,socks.z)" in engine,
+require("drawLimb(p,yaw,knee,ankle,.073f,socks.x,socks.y,socks.z)" in engine,
         "player socks must use the canonical team kit palette")
 require("nativeSetStadiumTheme(homeTeam.stadiumSeatingColor" in activity,
         "selected home stadium palette must be passed to the native renderer")
