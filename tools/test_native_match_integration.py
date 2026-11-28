@@ -74,6 +74,10 @@ require("if(matchRunning){" in activity and "lifecyclePausedMatch=true;" in acti
         "leaving the foreground must pause the native simulation")
 require("MatchLifecyclePolicy.shouldResume(phase,userPausedMatch)" in activity,
         "resume must respect both match phase and the user's manual pause")
+require("private void resumeMatchIfAllowed()" in activity and "if(!lifecyclePausedMatch&&MatchLifecyclePolicy.shouldResume(nativeGetMatchPhase(),userPausedMatch))" in activity,
+        "pause dialog dismissal must not resume a match while the app remains in background")
+require("setOnCancelListener(d->{userPausedMatch=false;resumeMatchIfAllowed();})" in activity,
+        "cancelling the pause dialog must pass through the lifecycle resume guard")
 require("if(scoreRefresh!=null)matchUiHandler.removeCallbacks(scoreRefresh);" in activity,
         "scoreboard polling must stop while the activity is backgrounded")
 require((ROOT / "native-android/app/src/main/java/com/nova/futbolnova/MatchLifecyclePolicy.java").is_file(),
