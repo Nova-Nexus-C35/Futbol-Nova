@@ -200,6 +200,8 @@ require("playerFacing[(size_t)i]=futbolnova::facingYawFromVelocity(mx,mz,playerF
         "AI footballers must turn toward their movement direction")
 require("playerFacing[(size_t)controlledPlayer]=futbolnova::facingYawFromVelocity(playerX-controlledOldX,playerZ-controlledOldZ" in engine,
         "controlled footballer must turn toward joystick movement")
+require("playerFacing[profile]=futbolnova::facingYawFromVelocity(ballX-players[profile].x,ballZ-players[profile].z" in engine,
+        "goalkeepers must keep their body orientation toward the ball")
 require("float yaw=playerFacing[(size_t)i]" in engine,
         "renderer must use each player's own facing direction, not a fixed team-wide yaw")
 require("for(float &yaw:playerFacing)yaw=futbolnova::rotateFacingHalfTurn(yaw)" in engine,
