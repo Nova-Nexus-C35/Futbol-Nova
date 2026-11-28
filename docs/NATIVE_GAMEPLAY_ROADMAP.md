@@ -203,3 +203,12 @@ Referencias públicas revisadas: `the3deer/android-3D-model-viewer` y `the3deer/
 - [x] Una llamada `glDrawArraysInstanced` para articulaciones, extremidades, cabeza, manos, botas, guantes, detalles de camiseta y balón.
 - [x] Torso y pantalón siguen usando mallas dedicadas; se mantiene el fallback procedural y no se introduce un motor externo completo.
 - [ ] Medir draw calls, FPS, memoria GPU y temperatura en el dispositivo Android objetivo.
+
+
+### Parser glTF/GLB — 2026-11-28
+
+- [x] Integrar cgltf 1.15 (MIT) en CMake/NDK y conservar el aviso de licencia.
+- [x] Añadir `GltfAssetPipeline.h` para parseo y validación de memoria, con resumen de nodos/mallas/skins/animaciones/materiales.
+- [x] Test host para escena glTF 2.0 válida, datos malformados y entrada vacía.
+- [x] CI completo exitoso, incluida compilación Android ARM64 en run `46196030048`.
+- [ ] Aún falta un modelo humano skinned, importación de buffers, subida de mallas a GLES, skinning, retargeting y clips de fútbol.
