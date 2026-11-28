@@ -1,0 +1,114 @@
+# Fútbol Nova — investigación pública y plan FIFA-style 3D para Amistosos
+
+**Fecha:** 2026-11-28  
+**Rama:** `work/futbol-nova-completion-audit-2026-11-27`  
+**Base:** `60688c7e70b14b33a77c1520371b94d3ce8d6f5c`  
+**Objetivo:** llevar el amistoso offline 11v11 hacia una presentación y jugabilidad 3D de fútbol televisado, tomando FIFA/EA SPORTS FC como referencia de experiencia, sin copiar código o recursos propietarios.
+
+## 1. Estado real del punto de partida
+
+El runtime activo sigue siendo Android nativo: Java 17, C++17 y OpenGL ES 3.0. No se migra a Unity, Unreal, Godot ni a un motor web.
+
+La revisión de `native_engine.cpp` confirma:
+- 22 actores y dos equipos de 11; porteros, movimiento, pases, tiros, balón, goles, reinicios, marcador y reloj ya tienen una primera implementación.
+- El estadio, el campo y los jugadores se dibujan con mallas procedurales.
+- El jugador se compone actualmente de varias esferas escaladas; no existe todavía malla humana esquelética, skinning ni biblioteca de clips.
+- El shader actual aplica color plano; todavía no hay materiales PBR, mapas de textura, sombras reales ni iluminación de estadio avanzada.
+- La cámara anterior estaba pegada detrás del jugador controlado. No ofrecía el encuadre de retransmisión amplio que caracteriza a un partido de fútbol televisado.
+
+Por tanto, la compilación previa no debe describirse como una experiencia equivalente a FIFA. Es una base de simulación 3D en evolución.
+
+## 2. Primera mejora iniciada en esta rama
+
+Se sustituyó la cámara cercana al hombro por una cámara lateral elevada de retransmisión:
+- mira a una combinación del balón y el jugador controlado;
+- se sitúa al costado del campo, elevada, con perspectiva 3D;
+- interpola la posición y el punto de enfoque para evitar saltos bruscos;
+- reinicia su estado al inicializar un nuevo amistoso.
+
+La prueba estática de integración exige que el renderer use esta cámara suavizada. La cámara no reemplaza la prueba visual en un teléfono: el encuadre, el tamaño de los futbolistas y la tasa de fotogramas deben verificarse con la APK.
+
+## 3. Repositorios públicos inspeccionados
+
+| Repositorio | Código/áreas inspeccionadas | Licencia comprobada | Aprendizaje para Fútbol Nova | Decisión |
+|---|---|---|---|---|
+| [awest813/League-Soccer](https://github.com/awest813/League-Soccer) | `src/onthepitch/ballphysics.cpp`, `teamAIcontroller.cpp`, `referee.cpp`, `player/humanoid/humanoid.cpp`, cámara y README | Apache-2.0; también se leyó el archivo raíz LICENSE | Física del balón separada (gravedad, arrastre, fricción, rebote, viento), IA táctica de equipo, autoridad arbitral y humanoide animado por estados/transiciones | Referencia técnica principal. No se porta el motor completo ni sus dependencias de escritorio. Esta rama no copia su código. Si se reutiliza una parte en el futuro, conservar LICENSE, avisos de copyright, NOTICE y atribución Apache-2.0; revisar además las licencias individuales de datos y medios. |
+| [google-research/football](https://github.com/google-research/football) | README, interfaz de juego, acciones humanas/agentes, escenarios y simulación | Repositorio público de investigación; revisar archivo de licencia y dependencias antes de reutilizar cualquier archivo | Escenarios reproducibles, acciones de jugador controlado y agentes, entrenamiento/evaluación de IA | Referencia para pruebas y experimentación de IA; no incorporar Python, TensorFlow ni entrenamiento remoto al runtime Android. |
+| [modelence/open-soccer](https://github.com/modelence/open-soccer) | README, `src/client/game/engine.ts`, `render.ts`, `projection.ts`, `math.ts`, `constants.ts` | GitHub API devuelve `license: null`; sin permiso de reutilización confirmado | Cámara tipo retransmisión, seguimiento suave, pase/tiro cargados, cambio de jugador, jockey/contención y separación motor/render/UI | Solo ideas generales y análisis de comportamiento. No copiar código, datos, equipos ni recursos. Su Canvas pseudo-3D no sustituye el renderer 3D nativo. |
+| [Donaure/FC (PhysicsFC)](https://github.com/Donaure/FC) | README, controlador humanoide, dribble/trap/kick, retargeting y dependencias | Metadatos `NOASSERTION`; no tratar como licencia permisiva | Control físico del cuerpo y transiciones entre habilidades: moverse, conducir, recibir y patear | No integrar: requiere Isaac Gym, CUDA, PyTorch, checkpoints externos y datos de movimiento con licencia propia. Sirve como referencia académica, no como dependencia móvil. |
+| [berabera54152-cell/3D-Soccer-Game-Engine](https://github.com/berabera54152-cell/3D-Soccer-Game-Engine) | README, estructura Unity/JavaScript y módulos de física/control/IA descritos | README indica MIT; verificar archivo LICENSE exacto antes de copiar cualquier parte | Separación de física de balón, control de jugador y máquina de estados de IA | Referencia secundaria. Su tecnología y prototipo no justifican sustituir Java/C++/OpenGL ES. No se copia código en esta rama. |
+| [kendrekaran/striker-3d](https://github.com/kendrekaran/striker-3d) | README y pipeline descrito para personaje GLB, rig y AnimationMixer | README atribuye el personaje a Quaternius y enlaza su licencia CC0; cada asset conserva su licencia propia | Pipeline de personaje GLB riggeado, animaciones por esqueleto y fallback procedural; el alcance 7v7 reduce el coste de IA | Referencia para diseñar el futuro pipeline de modelos. No copiar su código Three.js ni asumir que el juego completo o todos sus assets son CC0. |
+| [gameplay3d/gameplay](https://github.com/gameplay3d/gameplay) | README y árbol de clases C++ (Camera, Animation, AI, geometría) | La API de GitHub no devolvió una licencia identificable en esta revisión | Cámara, animación y componentes 3D reutilizables como conceptos | No importar el framework; licencia por confirmar y superficie de integración demasiado grande. |
+
+### Repositorios descartados o limitados
+
+- [cheapsnack/basicfootball](https://github.com/cheapsnack/basicfootball): React Three Fiber/Rapier, además declara “All rights reserved”; solo lectura conceptual, sin copiar.
+- [aliyavuzz/Godotball](https://github.com/aliyavuzz/Godotball): port Godot de GameplayFootball; no encaja con el runtime nativo elegido y no se reutiliza código sin licencia confirmada.
+- [blurz17/blurz-native-football-](https://github.com/blurz17/blurz-native-football-): apareció en un resultado de búsqueda como proyecto Android/OpenGL ES, pero la API de GitHub devolvió 404 al verificar el repositorio. Se excluye hasta que pueda comprobarse su existencia, archivos y licencia.
+- [Colhodm/FIFA](https://github.com/Colhodm/FIFA): referencia de simulación desacoplada y snapshots deterministas; revisar licencia y dependencias antes de reutilizar código.
+- [A3zooz/football](https://github.com/A3zooz/football): ejemplo antiguo de OpenGL/penaltis, orientado a escritorio y con dependencias antiguas; no es base del juego Android.
+
+## 4. Arquitectura objetivo del amistoso 3D
+
+La simulación debe seguir independiente de la representación para poder probarla en host y reproducir errores:
+
+1. **Match Simulation (C++17):** estado determinista, paso fijo, reloj, marcador, posesión, eventos y snapshots.
+2. **Ball Physics:** gravedad, arrastre, fricción de césped, rebote, efecto/rotación, contactos continuos y respuesta de postes/travesaño.
+3. **Player Controller:** aceleración, frenado, giro, equilibrio, velocidad, resistencia, pie dominante y control del balón.
+4. **Animation System:** estados locomotores y de fútbol; blending y retargeting por esqueleto.
+5. **Team AI:** forma colectiva, anchura/profundidad, cobertura, presión, repliegue, desmarques, apoyo y selección de receptor.
+6. **Rules & Referee:** faltas, ventaja, tarjetas, fuera de juego, saques, penaltis, sustituciones y fases.
+7. **Renderer OpenGL ES 3.0:** modelos glTF/GLB, skinning GPU con fallback CPU, materiales, texturas, iluminación, sombras escalables, redes y público.
+8. **Broadcast Camera:** cámara principal televisiva, seguimiento suave del balón, encuadre de jugada, zoom contextual y cortes a balón parado/repetición.
+9. **Android Input/HUD:** joystick, sprint, pase corto/largo/filtrado, tiro cargado, centro, regate, presión, entrada y cambio de jugador.
+
+El runtime sigue offline-first y el paquete base conserva el amistoso local. La complejidad visual debe escalar según GPU, memoria y tamaño de pantalla; el teléfono no debe necesitar descargar gigabytes para iniciar un partido.
+
+## 5. Orden de implementación
+
+### Fase A — Cámara y legibilidad del partido
+- [x] Cámara lateral elevada con seguimiento suavizado en esta rama.
+- [ ] Ajustar zoom/encuadre en proporciones de pantalla reales y ambos tiempos.
+- [ ] Añadir presets de cámara: retransmisión, amplia y cercana.
+- [ ] Validar FPS y legibilidad de jugadores en Android ARM64.
+
+### Fase B — Jugadores humanos y animaciones
+- [ ] Definir esqueleto humano estándar y contrato de retargeting.
+- [ ] Añadir cargador glTF 2.0/GLB y materiales de equipación.
+- [ ] Skinning GPU con fallback CPU según capacidades GLES.
+- [ ] Clips originales: idle, caminar, trotar, sprint, frenar, girar, primer toque, conducción, pase, tiro, cabeceo, entrada, caída, levantarse, portero y celebración.
+- [ ] Sustituir progresivamente los actores de esferas por modelos humanos, manteniendo fallback procedural para errores/capacidad baja.
+
+### Fase C — Sensación de juego
+- [ ] Simulación con paso fijo y semilla reproducible.
+- [ ] Física de balón con parámetros calibrables y pruebas de conservación/estabilidad.
+- [ ] Control contextual: conducción, protección, primer toque, pase/tiro cargados, cambios de dirección y tackles.
+- [ ] IA táctica con roles y decisiones separadas del renderer.
+- [ ] Pruebas headless de partidos completos y escenarios de gol, rebote, atajada, fuera y reinicios.
+
+### Fase D — Estadio y presentación
+- [ ] Materiales/texturas de césped y líneas, iluminación diurna/nocturna y sombras escalables.
+- [ ] Gradas con público de bajo coste, vallas, túnel, banquillos, redes y elementos originales de los estadios NOVA.
+- [ ] HUD de retransmisión, nombres/dorsales, eventos, energía y estadísticas.
+- [ ] Repeticiones y cámaras de balón parado.
+
+### Fase E — Validación
+- [ ] CI C++ host + pruebas JVM + validación de datos + APK ARM64.
+- [ ] Instalación física en Android ARM64.
+- [ ] Completar un amistoso de dos tiempos con ambos equipos controlables/IA, pausa, gol, reinicios y revancha.
+- [ ] Medir FPS, memoria, temperatura y consumo; documentar teléfono y versión Android.
+
+## 6. Reglas de reutilización y derechos
+
+- La visibilidad pública de GitHub no equivale a una licencia.
+- No copiar código de repositorios con `license: null`, `NOASSERTION` o licencia no confirmada.
+- La licencia de código no cubre automáticamente animaciones, texturas, uniformes, escudos, rostros, audio, fuentes de datos ni dependencias.
+- No usar recursos, marcas, jugadores, comentarios, UI exacta ni código propietario de FIFA/EA SPORTS FC.
+- Mantener la identidad visual y los recursos originales NOVA.
+- Toda reutilización Apache-2.0 o MIT debe registrar la ruta, el copyright, licencia y avisos exigidos en el repositorio.
+
+## 7. Criterio de éxito del primer modo
+
+Amistosos no se declara terminado por mostrar 22 figuras o compilar la APK. Debe permitir seleccionar dos plantillas válidas, entrar a un estadio 3D reconocible, controlar futbolistas con respuesta inmediata, jugar contra una IA funcional, marcar goles, ejecutar reglas y reinicios, completar ambos tiempos y volver a jugar sin conexión en un Android real.
+
+**Estado de esta entrega:** primera mejora de cámara implementada en código y prueba estática añadida. No se afirma que el modo ya tenga gráficos equivalentes a FIFA, modelos humanos animados ni validación física en teléfono.
