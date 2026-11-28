@@ -158,3 +158,19 @@ La iteración posterior de esta rama mejora la lectura del movimiento y la ident
 El runtime ya no integra física con un delta variable por fotograma. Se incorporó `FixedStepClock.h` para acumular tiempo y ejecutar el partido a 60 Hz, con un máximo de cuatro pasos de recuperación por fotograma. Se limita el delta de entrada a 250 ms y se descartan pasos enteros atrasados cuando el teléfono sufre una pausa larga, conservando solo el resto fraccional. Al pausar el partido se limpia el acumulador para que no se produzca un salto de simulación al reanudar.
 
 La prueba host `tools/test_fixed_step_clock.cpp` cubre 60/30 FPS, acumulación fraccional, reset, delta negativo/no finito y límite de recuperación. El workflow ejecuta el test con warnings como errores. Esto mejora estabilidad temporal, pero todavía faltan semilla reproducible, pruebas headless de escenarios y calibración de parámetros físicos.
+
+
+## 10. Reducción de llamadas de dibujo — GLES 3.0 instancing
+
+Los componentes esféricos de los 22 jugadores (cabeza, articulaciones, brazos, piernas, manos, botas, guantes, escudo y ribete de camiseta) y el balón se acumulan como instancias con matriz y color propios. Al final del fotograma se envían en una sola llamada `glDrawArraysInstanced` sobre la malla compartida de esfera. Torso y pantalón conservan sus mallas específicas.
+
+Esto reduce aproximadamente de cientos de envíos individuales de primitivas a una llamada instanciada para esos componentes, más las dos mallas de cuerpo por jugador y los elementos del campo/estadio. Es una optimización estructural; todavía no sustituye una medición real de FPS/GPU en Android. Se mantiene GLES 3.0, ya exigido por el renderer.
+
+### Evidencia de compilación de esta iteración
+
+- Commit de código probado: `037e4325fef7954fdb10f243721185fc8c76bf31`.
+- CI: [run 46195466368](https://github.com/Nova-Nexus-C35/Futbol-Nova/actions/runs/46195466368), todos los jobs y pasos en PASS.
+- APK ARM64: 3,956,168 bytes; SHA-256 `2e0ff6d2ba662e941d7dc756601cb4591019ab36affecb1170983ecee3b60907`.
+- ZIP de artefacto: 3,536,657 bytes; SHA-256 `8af0ea4b663e488372f5e7d69fd175737b71805286c8c118013a0ed06e3a8db6`.
+- El APK contiene `lib/arm64-v8a/libfutbolnova.so` (531,952 bytes).
+- Sigue pendiente instalación, inspección visual y medición en teléfono real; el éxito de CI no equivale a validar jugabilidad.
