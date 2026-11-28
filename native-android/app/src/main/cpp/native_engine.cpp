@@ -36,6 +36,10 @@ V3 stadiumSecondaryColor{.75f,.79f,.84f};
 // the view follows play without snapping to the controlled player's shoulder.
 V3 broadcastCameraEye{},broadcastCameraFocus{};
 bool broadcastCameraReady=false;
+std::array<V3,22> lastRenderedPlayerPositions{};
+std::array<float,22> playerMotion{};
+std::array<float,22> playerAnimationPhase{};
+bool renderAnimationReady=false;
 std::array<V3,22> players{};
 std::array<float,22> playerHeight{};
 std::array<float,22> playerPace{};
@@ -73,11 +77,34 @@ std::array<float,16> model(float x,float y,float z,float sx,float sy,float sz,fl
  auto m=identity();float c=std::cos(yaw),s=std::sin(yaw);
  m[0]=c*sx;m[2]=-s*sx;m[5]=sy;m[8]=s*sz;m[10]=c*sz;m[12]=x;m[13]=y;m[14]=z;return m;
 }
+std::array<float,16> modelBetween(V3 a,V3 b,float radius){
+ V3 axis=norm(sub(b,a));
+ float length=std::sqrt((b.x-a.x)*(b.x-a.x)+(b.y-a.y)*(b.y-a.y)+(b.z-a.z)*(b.z-a.z));
+ V3 reference=std::abs(axis.y)>.94f?V3{0,0,1}:V3{0,1,0};
+ V3 right=norm(cross(axis,reference));
+ V3 forward=norm(cross(right,axis));
+ V3 center{(a.x+b.x)*.5f,(a.y+b.y)*.5f,(a.z+b.z)*.5f};
+ auto m=identity();
+ m[0]=right.x*radius;m[1]=right.y*radius;m[2]=right.z*radius;
+ m[4]=axis.x*(length*.5f+radius*.55f);m[5]=axis.y*(length*.5f+radius*.55f);m[6]=axis.z*(length*.5f+radius*.55f);
+ m[8]=forward.x*radius;m[9]=forward.y*radius;m[10]=forward.z*radius;
+ m[12]=center.x;m[13]=center.y;m[14]=center.z;
+ return m;
+}
+V3 playerLocalPoint(V3 origin,float yaw,float x,float y,float z){
+ float c=std::cos(yaw),s=std::sin(yaw);
+ return {origin.x+c*x+s*z,origin.y+y,origin.z-s*x+c*z};
+}
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char log[1024];glGetShaderInfoLog(s,1024,nullptr,log);LOGE("shader: %s",log);}return s;}
 void makeProgram(){GLuint v=shader(GL_VERTEX_SHADER,VS),f=shader(GL_FRAGMENT_SHADER,FS);program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);mvpLoc=glGetUniformLocation(program,"uMVP");colorLoc=glGetUniformLocation(program,"uColor");}
 Mesh mesh(const std::vector<Vertex>&v,GLenum mode=GL_TRIANGLES){Mesh m;m.mode=mode;m.count=(GLsizei)v.size();glGenVertexArrays(1,&m.vao);glGenBuffers(1,&m.vbo);glBindVertexArray(m.vao);glBindBuffer(GL_ARRAY_BUFFER,m.vbo);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)0);glBindVertexArray(0);return m;}
 Mesh makeSphere(){std::vector<Vertex>v;const int rings=12,segs=16;for(int i=0;i<rings;i++){float a1=-1.5707963f+3.1415926f*i/rings,a2=-1.5707963f+3.1415926f*(i+1)/rings;for(int j=0;j<segs;j++){float b1=6.2831853f*j/segs,b2=6.2831853f*(j+1)/segs;auto p=[](float a,float b){return Vertex{std::cos(a)*std::cos(b),std::sin(a),std::cos(a)*std::sin(b)};};Vertex p1=p(a1,b1),p2=p(a2,b1),p3=p(a2,b2),p4=p(a1,b2);v.insert(v.end(),{p1,p2,p3,p1,p3,p4});}}return mesh(v);}
 void draw(const Mesh&m,const std::array<float,16>&vp,const std::array<float,16>&mod,float r,float g,float b,float a=1){auto mvp=mul(vp,mod);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,mvp.data());glUniform4f(colorLoc,r,g,b,a);glBindVertexArray(m.vao);glDrawArrays(m.mode,0,m.count);}
+void drawLimb(const std::array<float,16>&vp,V3 origin,float yaw,V3 from,V3 to,float radius,float r,float g,float b){
+ V3 a=playerLocalPoint(origin,yaw,from.x,from.y,from.z);
+ V3 c=playerLocalPoint(origin,yaw,to.x,to.y,to.z);
+ draw(sphereMesh,vp,modelBetween(a,c,radius),r,g,b);
+}
 void line(std::vector<Vertex>&v,float x1,float z1,float x2,float z2){v.push_back({x1,.025f,z1});v.push_back({x2,.025f,z2});}
 void initField(){
  std::vector<Vertex>f={ {-34,0,-52},{34,0,-52},{34,0,52},{-34,0,-52},{34,0,52},{-34,0,52} };fieldMesh=mesh(f);
@@ -170,7 +197,7 @@ void updateGoalSequence(float dt){
  }
  playerX=players[(size_t)controlledPlayer].x;playerZ=players[(size_t)controlledPlayer].z;
 }
-void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot){
+void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,float motion,float phase){
  bool goalkeeper=(slot%11)==0;
  float r=goalkeeper?.92f:(home?.10f:.86f),g=goalkeeper?.72f:(home?.68f:.16f),b=goalkeeper?.12f:(home?.20f:.19f);
  float dive=(goalkeeper?keepers[(size_t)(slot/11)].diveTimer:0.0f);
@@ -179,31 +206,49 @@ void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot)
  float athletic=std::clamp(.96f+playerOverall[slot]/1750.0f,.98f,1.06f);
  bool celebrating=goalSequencePhase==1&&((slot<11)==goalScoringHome)&&!goalkeeper;
  p.y+=celebrating?std::abs(std::sin(matchTime*7.5f+slot*.31f))*.22f:0.0f;
- float stride=std::sin(matchTime*7.2f+slot*1.31f)*(celebrating?.07f:.13f);
- float armSwing=std::sin(matchTime*7.2f+slot*1.31f+3.14159f)*.11f;
- // Jersey, shorts, head and a small contrasting chest stripe.
- draw(sphereMesh,vp,model(p.x,p.y+1.02f*h,p.z,.31f*athletic,.43f*h,.21f,yaw),r,g,b);
- draw(sphereMesh,vp,model(p.x,p.y+1.04f*h,p.z-.207f,.025f,.31f*h,.018f,yaw),.92f,.94f,.86f);
- draw(sphereMesh,vp,model(p.x,p.y+.66f*h,p.z,.24f*athletic,.19f*h,.19f,yaw),.055f,.065f,.075f);
- draw(sphereMesh,vp,model(p.x,p.y+1.57f*h,p.z,.17f*h,.18f*h,.17f*h),.88f,.72f,.58f);
- draw(sphereMesh,vp,model(p.x,p.y+1.70f*h,p.z,.17f*h,.055f*h,.17f*h),.10f,.075f,.055f);
- if(goalkeeper){
-  draw(sphereMesh,vp,model(p.x-.39f,p.y+.91f*h,p.z,.105f,.095f,.11f,yaw),.94f,.94f,.90f);
-  draw(sphereMesh,vp,model(p.x+.39f,p.y+.91f*h,p.z,.105f,.095f,.11f,yaw),.94f,.94f,.90f);
+ const float gait=phase+slot*.37f;
+ const float legSwing=std::sin(gait)*(.20f*motion);
+ const float oppositeLeg=-legSwing;
+ const float kneeLift=std::max(0.0f,std::cos(gait))*(.10f*motion);
+ const float armSwing=std::sin(gait+3.14159f)*(.17f*motion);
+ const float armLift=celebrating?.34f:0.0f;
+ draw(sphereMesh,vp,model(p.x,p.y+1.04f*h,p.z,.285f*athletic,.39f*h,.19f,yaw),r,g,b);
+ draw(sphereMesh,vp,model(p.x,p.y+1.035f*h,p.z-.187f,.018f,.27f*h,.014f,yaw),.92f,.94f,.86f);
+ draw(sphereMesh,vp,model(p.x,p.y+.70f*h,p.z,.225f*athletic,.17f*h,.17f,yaw),.055f,.065f,.075f);
+ draw(sphereMesh,vp,model(p.x,p.y+1.43f*h,p.z,.075f*h,.10f*h,.075f*h,yaw),.78f,.58f,.46f);
+ draw(sphereMesh,vp,model(p.x,p.y+1.57f*h,p.z,.145f*h,.17f*h,.14f*h),.88f,.72f,.58f);
+ draw(sphereMesh,vp,model(p.x,p.y+1.70f*h,p.z+.018f,.145f*h,.052f*h,.145f*h),.10f,.075f,.055f);
+ for(int side=-1;side<=1;side+=2){
+  float sx=.265f*(float)side*athletic;
+  V3 shoulder{sx,1.30f*h,0.0f};
+  V3 elbow{sx*1.20f,(1.02f+armLift*.55f)*h,armSwing*(float)side};
+  V3 wrist{sx*1.27f,(.80f+armLift)*h,armSwing*1.45f*(float)side};
+  if(celebrating){elbow.y=1.48f*h;wrist.y=1.68f*h;elbow.z=armSwing*(float)side;wrist.z=armSwing*1.25f*(float)side;}
+  drawLimb(vp,p,yaw,shoulder,elbow,.092f,r,g,b);
+  drawLimb(vp,p,yaw,elbow,wrist,.061f,.88f,.72f,.58f);
+  V3 hand=playerLocalPoint(p,yaw,wrist.x,wrist.y-.035f*h,wrist.z);
+  draw(sphereMesh,vp,model(hand.x,hand.y,hand.z,.062f,.068f,.06f),.88f,.72f,.58f);
  }
- // Sleeves follow the shirt color; forearms remain skin-toned.
- float armY=celebrating?1.43f:1.17f,forearmY=celebrating?1.62f:.91f;
- draw(sphereMesh,vp,model(p.x-.29f*athletic,p.y+armY*h,p.z+armSwing,.105f,.18f*h,.105f,yaw),r,g,b);
- draw(sphereMesh,vp,model(p.x+.29f*athletic,p.y+armY*h,p.z-armSwing,.105f,.18f*h,.105f,yaw),r,g,b);
- draw(sphereMesh,vp,model(p.x-.31f*athletic,p.y+forearmY*h,p.z+armSwing*1.4f,.065f,.20f*h,.07f,yaw),.88f,.72f,.58f);
- draw(sphereMesh,vp,model(p.x+.31f*athletic,p.y+forearmY*h,p.z-armSwing*1.4f,.065f,.20f*h,.07f,yaw),.88f,.72f,.58f);
- // Animated legs, white socks and dark boots.
- draw(sphereMesh,vp,model(p.x-.12f,p.y+.40f*h,p.z+stride,.105f,.25f*h,.11f,yaw),.12f,.13f,.15f);
- draw(sphereMesh,vp,model(p.x+.12f,p.y+.40f*h,p.z-stride,.105f,.25f*h,.11f,yaw),.12f,.13f,.15f);
- draw(sphereMesh,vp,model(p.x-.12f,p.y+.17f*h,p.z+stride*1.45f,.075f,.18f*h,.085f,yaw),.92f,.93f,.90f);
- draw(sphereMesh,vp,model(p.x+.12f,p.y+.17f*h,p.z-stride*1.45f,.075f,.18f*h,.085f,yaw),.92f,.93f,.90f);
- draw(sphereMesh,vp,model(p.x-.12f,p.y+.065f*h,p.z+stride*1.6f-.045f,.09f,.065f*h,.15f,yaw),.055f,.06f,.065f);
- draw(sphereMesh,vp,model(p.x+.12f,p.y+.065f*h,p.z-stride*1.6f-.045f,.09f,.065f*h,.15f,yaw),.055f,.06f,.065f);
+ for(int side=-1;side<=1;side+=2){
+  float sx=.115f*(float)side;
+  float swing=side<0?legSwing:oppositeLeg;
+  float kneeZ=swing*.62f,ankleZ=swing*1.15f;
+  float lift=std::max(0.0f,swing)*.22f+kneeLift;
+  V3 hip{sx,.72f*h,0.0f};
+  V3 knee{sx*1.12f,(.39f+lift)*h,kneeZ};
+  V3 ankle{sx*1.08f,(.16f+lift)*h,ankleZ};
+  V3 foot{sx*1.08f,(.075f+lift)*h,ankleZ-.12f};
+  drawLimb(vp,p,yaw,hip,knee,.105f,.12f,.13f,.15f);
+  drawLimb(vp,p,yaw,knee,ankle,.073f,.92f,.93f,.90f);
+  V3 footWorld=playerLocalPoint(p,yaw,foot.x,foot.y,foot.z);
+  draw(sphereMesh,vp,model(footWorld.x,footWorld.y,footWorld.z,.09f,.055f,.16f,yaw),.055f,.06f,.065f);
+ }
+ if(goalkeeper){
+  for(int side=-1;side<=1;side+=2){
+   V3 glove=playerLocalPoint(p,yaw,.39f*(float)side,.91f*h,0);
+   draw(sphereMesh,vp,model(glove.x,glove.y,glove.z,.095f,.09f,.10f),.94f,.94f,.90f);
+  }
+ }
 }
 void updateKeeper(int team,float dt){
  int slot=team==0?0:11;
@@ -557,7 +602,7 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;broadcastCameraReady=false;makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
@@ -601,7 +646,19 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFr
  draw(fieldMesh,vp,identity(),.035f,.34f,.13f);
  draw(lineMesh,vp,identity(),.88f,.94f,.85f);
  draw(goalMesh,vp,identity(),stadiumSecondaryColor.x,stadiumSecondaryColor.y,stadiumSecondaryColor.z);
- for(int i=0;i<22;i++){float yaw=i==controlledPlayer?playerYaw:(i<11?3.1415926f:0.0f);drawPlayer(vp,players[i],i<11,yaw,i);}
+ for(int i=0;i<22;i++){
+  if(renderAnimationReady){
+   float dx=players[(size_t)i].x-lastRenderedPlayerPositions[(size_t)i].x;
+   float dz=players[(size_t)i].z-lastRenderedPlayerPositions[(size_t)i].z;
+   float speed=std::sqrt(dx*dx+dz*dz)/std::max(dt,.001f);
+   playerMotion[(size_t)i]=paused?0.0f:std::clamp(speed/5.2f,0.0f,1.0f);
+  }else playerMotion[(size_t)i]=0.0f;
+  lastRenderedPlayerPositions[(size_t)i]=players[(size_t)i];
+  if(!paused&&playerMotion[(size_t)i]>.025f)playerAnimationPhase[(size_t)i]+=dt*(5.0f+playerMotion[(size_t)i]*8.0f);
+  float yaw=i==controlledPlayer?playerYaw:(i<11?3.1415926f:0.0f);
+  drawPlayer(vp,players[(size_t)i],i<11,yaw,i,playerMotion[(size_t)i],playerAnimationPhase[(size_t)i]);
+ }
+ renderAnimationReady=true;
  draw(sphereMesh,vp,model(ballX,ballY,ballZ,.22f,.22f,.22f),.96f,.96f,.92f);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeTouch(JNIEnv*,jclass,jfloat x,jfloat y,jint action,jint pointerId,jint w,jint h){
