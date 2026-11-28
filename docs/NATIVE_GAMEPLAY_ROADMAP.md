@@ -28,7 +28,8 @@ No cambiar el estado a `implemented` por crear una pantalla, un JSON o una descr
 - [ ] Pruebas de reloj, pausa, descanso y segundo tiempo.
 - [ ] Pruebas de gol, reinicio y cambio de lado.
 - [ ] Pruebas de colisión con jugadores, porteros, postes y larguero.
-- [x] Pausa del simulador al salir de primer plano y reanudación condicionada al estado de pausa del usuario; contrato estático en tools/test_native_match_integration.py.
+- [x] Pausa del simulador y del refresco del marcador al salir de primer plano; reanudación solo durante los tiempos activos, nunca durante descanso/final ni cuando el usuario pausó manualmente. `MatchLifecyclePolicy` y JUnit cubren los cuatro estados.
+- [x] Pruebas JVM JUnit para primer tiempo, descanso, segundo tiempo, final y pausa manual.
 - [ ] Prueba instrumentada Android de pausa/resume y recuperación de contexto OpenGL.
 - [x] Compilación CI ARM64 y registro del artefacto; run #46135038332 pasó y publicó `futbol-nova-native-android-arm64` (3,521,833 bytes).
 
