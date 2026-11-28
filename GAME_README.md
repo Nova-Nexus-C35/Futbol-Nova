@@ -1,8 +1,10 @@
+> **AVISO DE VIGENCIA (28-11-2026):** Este documento conserva requisitos y referencias históricas de la etapa anterior. El runtime oficial es Android nativo (Java 17, C++17, JNI y OpenGL ES 3.0). No ejecutar Godot ni utilizar sus workflows o instrucciones de exportación. Para el estado vigente, consultar `README.md` y `docs/NATIVE_GAMEPLAY_ROADMAP.md`.
+
 # Fútbol Nova
 
 **ID:** `futbol-nova`  
 **Tipo:** videojuego de fútbol 3D con simulación deportiva y carrera  
-**Estado:** proyecto Godot 4.4.1 estructurado con escena principal, scripts GDScript, escenas 3D, datos deportivos, pruebas y preset Android ARM64. Incluye un prototipo 3D y sistemas de datos/competiciones en desarrollo. La importación y ejecución en Godot 4.4.1, las pruebas completas y la exportación Android todavía deben validarse en un entorno con el motor y sus plantillas.  
+**Estado:** proyecto migrado a un runtime Android nativo en desarrollo (Java 17, C++17, JNI y OpenGL ES 3.0). El prototipo 3D nativo compila como APK ARM64 en GitHub Actions; aún requiere pruebas instrumentadas y validación en un teléfono. Los archivos Godot que aparecen más abajo son exclusivamente históricos y no se ejecutan.  
 **Ruta canónica:** `proyectos/juegos/futbol-nova/`
 
 Fútbol Nova será un juego original de fútbol con partidos en tiempo real, control directo, física del balón, inteligencia artificial, presentación deportiva y sistemas de gestión/carrera. FIFA 23 se utiliza como referencia funcional y visual, sin copiar su identidad, marcas, código, bases de datos ni recursos protegidos.
@@ -23,7 +25,7 @@ El menú tiene exactamente cuatro pantallas: **Inicio**, **Online**, **Modos** y
 - [Sistema de guardado automático y manual](docs/SAVE_SYSTEM.md)
 - [Documento antiguo de tres pantallas: sustituido](docs/MAIN_MENU_THREE_SCREENS.md)
 
-## Abrir el proyecto en Godot
+## Instrucciones históricas de Godot (obsoletas; no ejecutar)
 
 - Archivo de proyecto: `project.godot` en esta carpeta.
 - Escena principal: `scenes/main.tscn`.
@@ -31,7 +33,7 @@ El menú tiene exactamente cuatro pantallas: **Inicio**, **Online**, **Modos** y
 - Guía rápida para PC y Android: [Abrir Fútbol Nova en Godot](docs/GODOT_PROJECT_QUICK_START.md).
 - Cachés y compilaciones locales excluidas mediante `.gitignore`.
 
-## Edición del proyecto desde Godot en Android
+## Edición histórica desde Godot (obsoleta; no ejecutar)
 - [Guía para descargar, importar y editar el proyecto Godot desde el teléfono](docs/ANDROID_GODOT_EDITOR.md)
 - El workflow genera el artefacto `futbol-nova-godot-source` con el ZIP editable del proyecto, además de la APK de prueba cuando la compilación termina correctamente.
 
