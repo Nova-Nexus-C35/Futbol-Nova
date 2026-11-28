@@ -11,6 +11,7 @@
 #include "MatchRestartPolicy.h"
 #include "MatchStatistics.h"
 #include "PlayerMotionPolicy.h"
+#include "FixedStepClock.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"FutbolNova",__VA_ARGS__)
 namespace {
@@ -18,6 +19,8 @@ struct V3 { float x,y,z; };
 struct Vertex { float x,y,z; };
 struct Mesh { GLuint vao=0,vbo=0; GLsizei count=0; GLenum mode=GL_TRIANGLES; };
 std::mutex stateMutex;
+futbolnova::FixedStepClock fixedStepClock;
+double lastFrameTime=0.0;
 futbolnova::MatchStatistics matchStatistics;
 int activeShotTeam=-1;
 bool activeShotOnTarget=false;
@@ -649,7 +652,7 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);makeProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
@@ -678,11 +681,20 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSe
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeResize(JNIEnv*,jobject,jint w,jint h){screenW=std::max(1,(int)w);screenH=std::max(1,(int)h);glViewport(0,0,screenW,screenH);}
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFrame(JNIEnv*,jobject){
  std::lock_guard<std::mutex> lock(stateMutex);
- static double last=0; timespec ts{};clock_gettime(CLOCK_MONOTONIC,&ts);double now=ts.tv_sec+ts.tv_nsec*1e-9;float dt=last==0?0.016f:(float)std::clamp(now-last,0.001,0.04);last=now;
- if(!paused){
-  update(dt);if(restartType==0)matchSeconds+=dt;
-  if(matchPhase==0&&matchSeconds>=halfDurationSeconds){matchSeconds=halfDurationSeconds;matchPhase=1;paused=true;}
-  else if(matchPhase==2&&matchSeconds>=halfDurationSeconds){matchSeconds=halfDurationSeconds;matchPhase=3;paused=true;}
+ timespec ts{};clock_gettime(CLOCK_MONOTONIC,&ts);
+ double now=ts.tv_sec+ts.tv_nsec*1e-9;
+ float frameDt=lastFrameTime==0.0?futbolnova::FixedStepClock::stepSeconds:
+     (float)std::clamp(now-lastFrameTime,0.0,0.25);
+ lastFrameTime=now;
+ if(paused)fixedStepClock.reset();
+ else{
+  const int steps=fixedStepClock.advance(frameDt);
+  for(int step=0;step<steps&&!paused;step++){
+   update(futbolnova::FixedStepClock::stepSeconds);
+   if(restartType==0)matchSeconds+=futbolnova::FixedStepClock::stepSeconds;
+   if(matchPhase==0&&matchSeconds>=halfDurationSeconds){matchSeconds=halfDurationSeconds;matchPhase=1;paused=true;}
+   else if(matchPhase==2&&matchSeconds>=halfDurationSeconds){matchSeconds=halfDurationSeconds;matchPhase=3;paused=true;}
+  }
  }
  glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glUseProgram(program);
  float aspect=(float)screenW/(float)screenH;auto proj=perspective(.92f,aspect,.1f,180.0f);
@@ -692,7 +704,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFr
   V3 desiredEye{target.x-52.0f,28.0f,target.z+12.0f};
   if(!broadcastCameraReady){broadcastCameraEye=desiredEye;broadcastCameraFocus=target;broadcastCameraReady=true;}
   else{
-   const float cameraBlend=1.0f-std::exp(-dt*2.6f);
+   const float cameraBlend=1.0f-std::exp(-frameDt*2.6f);
    broadcastCameraEye.x+=(desiredEye.x-broadcastCameraEye.x)*cameraBlend;
    broadcastCameraEye.y+=(desiredEye.y-broadcastCameraEye.y)*cameraBlend;
    broadcastCameraEye.z+=(desiredEye.z-broadcastCameraEye.z)*cameraBlend;
@@ -711,11 +723,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeFr
   if(renderAnimationReady){
    float dx=players[(size_t)i].x-lastRenderedPlayerPositions[(size_t)i].x;
    float dz=players[(size_t)i].z-lastRenderedPlayerPositions[(size_t)i].z;
-   float speed=std::sqrt(dx*dx+dz*dz)/std::max(dt,.001f);
+   float speed=std::sqrt(dx*dx+dz*dz)/std::max(frameDt,.001f);
    playerMotion[(size_t)i]=paused?0.0f:std::clamp(speed/5.2f,0.0f,1.0f);
   }else playerMotion[(size_t)i]=0.0f;
   lastRenderedPlayerPositions[(size_t)i]=players[(size_t)i];
-  if(!paused&&playerMotion[(size_t)i]>.025f)playerAnimationPhase[(size_t)i]+=dt*(5.0f+playerMotion[(size_t)i]*8.0f);
+  if(!paused&&playerMotion[(size_t)i]>.025f)playerAnimationPhase[(size_t)i]+=frameDt*(5.0f+playerMotion[(size_t)i]*8.0f);
   float yaw=playerFacing[(size_t)i];
   drawPlayer(vp,players[(size_t)i],i<11,yaw,i,playerMotion[(size_t)i],playerAnimationPhase[(size_t)i]);
  }
