@@ -167,3 +167,5 @@ El catálogo se muestra como `habilidades catalogadas (no integradas)` y `técni
 - La suite host `tools/test_match_statistics.cpp` comprueba aislamiento entre equipos, reinicio, tiros a puerta/fuera, goles, paradas y pases intentados.
 - Alcance parcial: todavía no se cuentan pases completados, posesión, faltas, tarjetas, entradas, distancia ni estadísticas individuales. Las paradas se registran cuando un tiro marcado a puerta colisiona con el portero; requiere prueba física en Android.
 - No se declara validado hasta que el workflow termine y el APK se pruebe en dispositivo.
+
+- Los cinco contadores iniciales también se guardan dentro de cada resultado final del historial offline y se muestran en la lista de amistosos recientes.
