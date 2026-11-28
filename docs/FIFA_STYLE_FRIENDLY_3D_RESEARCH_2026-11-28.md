@@ -30,7 +30,7 @@ La prueba estática de integración exige que el renderer use esta cámara suavi
 
 ### Primera iteración de futbolistas articulados (2026-11-28)
 
-Se reemplazó el dibujo de brazos y piernas como óvalos independientes por segmentos articulados entre puntos de hombro, codo, muñeca, cadera, rodilla y tobillo. Cada segmento se orienta en 3D entre sus articulaciones. Cabeza, cuello, torso, pantalón, medias y botas mantienen proporciones derivadas de la altura y atributos del jugador.
+Se reemplazó el dibujo de brazos y piernas como óvalos independientes por segmentos articulados entre puntos de hombro, codo, muñeca, cadera, rodilla y tobillo. Cada segmento se orienta en 3D entre sus articulaciones. El torso y los pantalones usan mallas low-poly propias con silueta diferenciada; cabeza, cuello, medias y botas completan el cuerpo. Las proporciones se ajustan con altura y atributos del jugador.
 
 - Cada uno de los 22 futbolistas mantiene fase y mezcla de movimiento independientes.
 - La velocidad se estima a partir del desplazamiento real entre fotogramas; esa velocidad controla la intensidad de la zancada.
@@ -38,7 +38,7 @@ Se reemplazó el dibujo de brazos y piernas como óvalos independientes por segm
 - Se conserva la celebración y la apariencia diferenciada de los porteros.
 - La prueba estática comprueba la presencia de articulaciones y la conexión de animación con los 22 actores.
 
-**Límite de esta iteración:** es un esqueleto procedural articulado construido con primitivas 3D, no un modelo humano de alta fidelidad con malla skinned, huesos importados, texturas ni clips mocap. El siguiente paso es añadir un pipeline glTF/GLB con un modelo humano original o con licencia verificada y animaciones de fútbol, manteniendo el fallback procedural para dispositivos de menor capacidad.
+**Límite de esta iteración:** es un humanoide procedural low-poly con articulaciones y mallas de cuerpo propias; todavía no es un modelo humano de alta fidelidad con malla skinned, huesos importados, texturas ni clips mocap. El siguiente paso es añadir un pipeline glTF/GLB con un modelo humano original o con licencia verificada y animaciones de fútbol, manteniendo el fallback procedural para dispositivos de menor capacidad.
 
 ## 3. Repositorios públicos inspeccionados
 
@@ -86,6 +86,7 @@ El runtime sigue offline-first y el paquete base conserva el amistoso local. La 
 
 ### Fase B — Jugadores humanos y animaciones
 - [x] Primera estructura procedural articulada con hombro/codo/muñeca y cadera/rodilla/tobillo; fase de movimiento por futbolista.
+- [x] Mallas low-poly propias para torso y pantalón, en lugar de una única silueta esférica.
 - [ ] Definir esqueleto humano estándar y contrato de retargeting para modelos importados.
 - [ ] Añadir cargador glTF 2.0/GLB y materiales de equipación.
 - [ ] Skinning GPU con fallback CPU según capacidades GLES.
