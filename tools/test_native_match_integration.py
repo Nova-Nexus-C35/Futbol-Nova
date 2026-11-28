@@ -216,6 +216,14 @@ require("fixedStepClock.reset()" in engine and "if(paused)fixedStepClock.reset()
         "paused match must clear accumulated time and never jump forward on resume")
 require((ROOT / "tools/test_fixed_step_clock.cpp").is_file(),
         "fixed-step accumulator must have a host C++ regression test")
+require("void queueSphere(" in engine and "void flushSphereInstances(" in engine,
+        "procedural sphere body parts must be queued for a shared GLES3 instanced draw")
+require("glDrawArraysInstanced(GL_TRIANGLES,0,sphereMesh.count" in engine and "glVertexAttribDivisor(location,1)" in engine,
+        "player primitives must use per-instance transforms and colors in one batched draw")
+require("flushSphereInstances(vp);" in engine and "sphereInstances.clear();" in engine and "draw(sphereMesh" not in engine,
+        "the player/ball sphere queue must flush once per frame without individual sphere draw calls")
+require("drawLimb(vp," not in engine,
+        "articulated limb segments must use the batched sphere renderer")
 require("std::array<V3,22> players" in engine, "native match must retain 22 player actors")
 require("void updateKeeper" in engine and "takeShot" in engine,
         "basic goalkeeper and opponent decision logic must remain connected")
