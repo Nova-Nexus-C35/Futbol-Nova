@@ -158,6 +158,16 @@ require("reactionWindow" in engine and "diveReach" in engine,
         "goalkeeper reflexes and diving must affect keeper reactions")
 require("clearanceMinimum" in engine and "handling" in engine,
         "goalkeeper kicking and handling must affect keeper parry/clearance")
+
+require("broadcastCameraEye" in engine and "broadcastCameraFocus" in engine,
+        "3D friendly match must use a dedicated broadcast camera state")
+require("V3 desiredEye{target.x-52.0f,28.0f,target.z+12.0f}" in engine,
+        "broadcast camera must be elevated at the sideline rather than attached behind the controlled player")
+require("1.0f-std::exp(-dt*2.6f)" in engine and "broadcastCameraReady=false" in engine,
+        "broadcast camera must smooth tracking and reset cleanly when a new match initializes")
+require("lookAt(broadcastCameraEye,broadcastCameraFocus" in engine,
+        "OpenGL view matrix must use the smoothed broadcast camera")
+
 require("std::array<V3,22> players" in engine, "native match must retain 22 player actors")
 require("void updateKeeper" in engine and "takeShot" in engine,
         "basic goalkeeper and opponent decision logic must remain connected")
