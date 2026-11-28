@@ -25,6 +25,8 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private LinearLayout content, navigation;
     private CanonicalDataRepository data;
+    private MatchHistoryStore matchHistory;
+    private boolean currentMatchSaved=false;
     private CanonicalDataRepository.Team homeTeam, awayTeam;
     private String currentScreen="INICIO";
     private boolean matchRunning=false;
@@ -54,6 +56,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         hideSystemBars();
         data=new CanonicalDataRepository(this);
+        matchHistory=new MatchHistoryStore(this);
         org.json.JSONObject defaults=data.runtimeManifest==null?null:data.runtimeManifest.optJSONObject("default_friendly_match");
         if(defaults!=null){
             homeTeam=data.findTeamById(defaults.optString("home_team_id",""));
@@ -123,6 +126,22 @@ public final class MainActivity extends Activity {
         Button play=button("JUGAR AMISTOSO 3D",()->startMatch());play.setEnabled(homeTeam!=null&&awayTeam!=null&&homeTeam.isPlayable()&&awayTeam.isPlayable());
         match.addView(play);
         match.addView(text(data.playableTeams.size()+" plantillas completas verificadas para el motor nativo · 22 jugadores por equipo.",12,0xFFB6C7CB,false));
+        LinearLayout history=card();
+        history.addView(text("HISTORIAL DE AMISTOSOS",17,0xFFB8E85A,true));
+        org.json.JSONArray recentMatches=matchHistory.getRecent(5);
+        if(recentMatches.length()==0){
+            history.addView(text("Los resultados de tus partidos finalizados aparecerán aquí. Se guardan sin conexión.",12,0xFFB6C7CB,false));
+        }else{
+            for(int i=0;i<recentMatches.length();i++){
+                org.json.JSONObject result=recentMatches.optJSONObject(i);
+                if(result==null)continue;
+                history.addView(text(result.optString("home_team_name","Local")+"  "+
+                    result.optInt("home_score",0)+" - "+result.optInt("away_score",0)+"  "+
+                    result.optString("away_team_name","Visitante"),14,Color.WHITE,true));
+                history.addView(text(result.optString("stadium_name","Estadio")+
+                    " · "+result.optInt("minutes_per_half",3)+" min/tiempo",11,0xFFB6C7CB,false));
+            }
+        }
         LinearLayout info=card();info.addView(text("BASE DE DATOS OFFLINE",17,0xFFB8E85A,true));
         info.addView(text(data.baseClubCount+" clubes catalogados · "+data.generatedClubCount+" clubes de temporada en el lote generado · "+data.customPlayerCount+" futbolistas personalizados · "+data.baseLeagueCount+" ligas base configuradas.",13,0xFFE4ECEE,false));
         info.addView(text(data.firstDivisionTeams+" plantillas de primera + "+data.secondDivisionTeams+" de segunda + "+data.thirdDivisionTeams+" de tercera cargadas · "+data.skillCount+" habilidades catalogadas (no integradas) · "+data.techniqueCount+" técnicas catalogadas (no integradas) · "+data.officialBallCount+" balones.",12,0xFFB6C7CB,false));
@@ -209,7 +228,7 @@ public final class MainActivity extends Activity {
     private void startMatch(){
         if(homeTeam==null||awayTeam==null||homeTeam.id.equals(awayTeam.id)){toast("Selecciona dos equipos diferentes con 22 jugadores únicos.");return;}
         if(game!=null)game.onPause();
-        matchRunning=true;userPausedMatch=false;lifecyclePausedMatch=false;
+        matchRunning=true;userPausedMatch=false;lifecyclePausedMatch=false;currentMatchSaved=false;
         nativeSetMatchDurationMinutes(matchMinutes);nativePause(false);
         root.removeAllViews();
         FrameLayout gameRoot=new FrameLayout(this);game=new GameSurface();
@@ -263,7 +282,18 @@ public final class MainActivity extends Activity {
             })
             .setNegativeButton("SALIR DEL PARTIDO",(d,w)->returnToMenu()).show();
     }
+    private void saveFinalMatchResult(){
+        if(currentMatchSaved||homeTeam==null||awayTeam==null)return;
+        boolean saved=matchHistory.recordFinalResult(
+            homeTeam.id,homeTeam.name,awayTeam.id,awayTeam.name,
+            homeTeam.stadiumId,homeTeam.stadiumName,
+            nativeGetHomeScore(),nativeGetAwayScore(),matchMinutes,System.currentTimeMillis()
+        );
+        if(saved)currentMatchSaved=true;
+        else toast("No se pudo guardar el resultado en el historial local.");
+    }
     private void showFullTimeDialog(){
+        saveFinalMatchResult();
         new AlertDialog.Builder(this).setTitle("FINAL DEL PARTIDO")
             .setMessage(homeTeam.name+"  "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+"  "+awayTeam.name)
             .setCancelable(false)
