@@ -284,3 +284,15 @@ Se localizó un modelo humano de fútbol que encaja mejor que el maniquí genér
 Run #399 (`46297054985`) terminó **success** en todas las etapas: pruebas host C++, validación estática, Java unit tests, build APK Android debug ARM64, verificación de la biblioteca nativa y subida del artefacto. Esta revisión incluye el UBO de 128 huesos, renderer GLB opcional y scratch reutilizable por frame.
 
 Después se añadió la conservación del campo `asset.copyright` y `asset.generator` de glTF para no perder la atribución del modelo. Run #406 (`46297278655`) está validando esa última mejora; las pruebas C++ host ya pasaron y el build Android está en curso.
+
+
+## Artefacto Android validado — 29-11-2026
+
+Run #406 (`46297278655`) terminó **success** en todas las etapas, incluida compilación, verificación de `libfutbolnova.so` ARM64 y subida del artefacto.
+
+- Artefacto ZIP: `futbol-nova-native-android-arm64` (ID `15324637448`).
+- APK extraída y verificada: `app-debug.apk`, 4,332,681 bytes.
+- SHA-256: `516350fdfb34b77d9c62355df48f8dad750d6dbf7909b6aaf58eefe2c1cb51a3`.
+- Contenido: `lib/arm64-v8a/libfutbolnova.so` presente; prueba ZIP/APK sin errores.
+
+Esta APK contiene el renderer GLES de GLB opcional, pero no un modelo humano importado: como aún no se incorporó `players/nova_humanoid.glb`, la ejecución continúa con el jugador procedural. Tampoco se ha probado visualmente en un teléfono físico.
