@@ -64,11 +64,19 @@ struct GltfCharacterJoint {
     std::array<float,4> rotation{{0,0,0,1}};
     std::array<float,16> inverseBind{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};
     std::array<float,16> parentWorld{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};
+    std::array<float,16> localMatrix{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};
+    bool hasMatrix=false;
 };
 enum class GltfTrackPath { Translation,Rotation,Scale };
 enum class GltfInterpolation { Step,Linear,CubicSpline };
 struct GltfAnimationTrack { int joint=-1; GltfTrackPath path=GltfTrackPath::Translation; GltfInterpolation interpolation=GltfInterpolation::Linear; size_t components=3; std::vector<float> times,values; };
 struct GltfAnimationClip { std::string name; float duration=0; std::vector<GltfAnimationTrack> tracks; };
+struct GltfSkinPoseScratch {
+    std::vector<std::array<float,3>> translations,scales;
+    std::vector<std::array<float,4>> rotations;
+    std::vector<std::array<float,16>> world,matrices;
+    std::vector<uint8_t> state,animated;
+};
 struct GltfCharacterAsset {
     std::vector<GltfCharacterPrimitive> primitives;
     std::vector<GltfCharacterJoint> joints;
@@ -117,6 +125,7 @@ inline bool loadGltfCharacterMemory(const void* bytes,size_t byteCount,GltfChara
         joint.name=node->name?node->name:("joint_"+std::to_string(i));
         joint.parent=gltfJointIndex(data,node->parent);
         if(node->parent&&joint.parent<0)cgltf_node_transform_world(node->parent,joint.parentWorld.data());
+        if(node->has_matrix){joint.hasMatrix=true;cgltf_node_transform_local(node,joint.localMatrix.data());}
         if(node->has_translation)std::copy(node->translation,node->translation+3,joint.translation.begin());
         if(node->has_rotation)std::copy(node->rotation,node->rotation+4,joint.rotation.begin());
         if(node->has_scale)std::copy(node->scale,node->scale+3,joint.scale.begin());
@@ -217,42 +226,44 @@ inline bool gltfInvert4x4(const std::array<float,16>& input,std::array<float,16>
     return true;
 }
 inline bool sampleGltfTrack(const GltfAnimationTrack& track,float time,float* output,size_t outputCount);
-inline bool evaluateGltfSkinMatrices(const GltfCharacterAsset& asset,size_t clipIndex,float time,std::vector<std::array<float,16>>& output){
+inline bool evaluateGltfSkinMatrices(const GltfCharacterAsset& asset,size_t clipIndex,float time,GltfSkinPoseScratch& scratch){
     if(!asset.valid||clipIndex>=asset.animations.size()||asset.joints.empty())return false;
-    const auto& clip=asset.animations[clipIndex];
-    std::vector<std::array<float,3>> translations,scales;
-    std::vector<std::array<float,4>> rotations;
-    translations.reserve(asset.joints.size());scales.reserve(asset.joints.size());rotations.reserve(asset.joints.size());
-    for(const auto& joint:asset.joints){translations.push_back(joint.translation);scales.push_back(joint.scale);rotations.push_back(joint.rotation);}
+    const auto& clip=asset.animations[clipIndex];const size_t jointCount=asset.joints.size();
+    scratch.translations.resize(jointCount);scratch.scales.resize(jointCount);scratch.rotations.resize(jointCount);
+    scratch.animated.assign(jointCount,0);
+    for(size_t i=0;i<jointCount;i++){scratch.translations[i]=asset.joints[i].translation;scratch.scales[i]=asset.joints[i].scale;scratch.rotations[i]=asset.joints[i].rotation;}
     for(const auto& track:clip.tracks){
-        if(track.joint<0||(size_t)track.joint>=asset.joints.size())return false;
-        float value[4]{};
-        if(!sampleGltfTrack(track,time,value,4))return false;
-        size_t j=(size_t)track.joint;
-        if(track.path==GltfTrackPath::Translation)for(int k=0;k<3;k++)translations[j][k]=value[k];
-        else if(track.path==GltfTrackPath::Scale)for(int k=0;k<3;k++)scales[j][k]=value[k];
-        else for(int k=0;k<4;k++)rotations[j][k]=value[k];
+        if(track.joint<0||(size_t)track.joint>=jointCount)return false;
+        float value[4]{};if(!sampleGltfTrack(track,time,value,4))return false;
+        size_t j=(size_t)track.joint;scratch.animated[j]=1;
+        if(track.path==GltfTrackPath::Translation)for(int k=0;k<3;k++)scratch.translations[j][k]=value[k];
+        else if(track.path==GltfTrackPath::Scale)for(int k=0;k<3;k++)scratch.scales[j][k]=value[k];
+        else for(int k=0;k<4;k++)scratch.rotations[j][k]=value[k];
     }
-    std::vector<std::array<float,16>> world(asset.joints.size());
-    std::vector<uint8_t> state(asset.joints.size(),0);
+    scratch.world.resize(jointCount);scratch.state.assign(jointCount,0);
     auto visit=[&](auto&& self,size_t index)->bool{
-        if(state[index]==2)return true;
-        if(state[index]==1)return false;
-        state[index]=1;
-        auto local=gltfComposeTRS(translations[index],rotations[index],scales[index]);
-        int parent=asset.joints[index].parent;
+        if(scratch.state[index]==2)return true;
+        if(scratch.state[index]==1)return false;
+        scratch.state[index]=1;
+        const auto& joint=asset.joints[index];
+        auto local=(joint.hasMatrix&&!scratch.animated[index])?joint.localMatrix:gltfComposeTRS(scratch.translations[index],scratch.rotations[index],scratch.scales[index]);
+        int parent=joint.parent;
         if(parent>=0){
-            if((size_t)parent>=asset.joints.size()||!self(self,(size_t)parent))return false;
-            world[index]=gltfMultiply4x4(world[(size_t)parent],local);
-        }else world[index]=gltfMultiply4x4(asset.joints[index].parentWorld,local);
-        state[index]=2;return true;
+            if((size_t)parent>=jointCount||!self(self,(size_t)parent))return false;
+            scratch.world[index]=gltfMultiply4x4(scratch.world[(size_t)parent],local);
+        }else scratch.world[index]=gltfMultiply4x4(joint.parentWorld,local);
+        scratch.state[index]=2;return true;
     };
-    for(size_t i=0;i<asset.joints.size();i++)if(!visit(visit,i))return false;
-    std::array<float,16> inverseMesh{};
-    if(!gltfInvert4x4(asset.meshNodeWorld,inverseMesh))return false;
-    output.resize(asset.joints.size());
-    for(size_t i=0;i<asset.joints.size();i++)output[i]=gltfMultiply4x4(gltfMultiply4x4(inverseMesh,world[i]),asset.joints[i].inverseBind);
+    for(size_t i=0;i<jointCount;i++)if(!visit(visit,i))return false;
+    std::array<float,16> inverseMesh{};if(!gltfInvert4x4(asset.meshNodeWorld,inverseMesh))return false;
+    scratch.matrices.resize(jointCount);
+    for(size_t i=0;i<jointCount;i++)scratch.matrices[i]=gltfMultiply4x4(gltfMultiply4x4(inverseMesh,scratch.world[i]),asset.joints[i].inverseBind);
     return true;
+}
+inline bool evaluateGltfSkinMatrices(const GltfCharacterAsset& asset,size_t clipIndex,float time,std::vector<std::array<float,16>>& output){
+    GltfSkinPoseScratch scratch;
+    if(!evaluateGltfSkinMatrices(asset,clipIndex,time,scratch))return false;
+    output=std::move(scratch.matrices);return true;
 }
 
 inline bool sampleGltfTrack(const GltfAnimationTrack& track,float time,float* output,size_t outputCount){
