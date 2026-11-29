@@ -249,3 +249,12 @@ La especificación glTF 2.0 define canales de animación para transformaciones d
 - Run `46296258966` (#350) detectó que el inspector anterior `inspectGltfMemory` se había perdido durante la ampliación del header. Se restauró la función.
 - Run `46296461033` (#364): todas las pruebas C++ host, incluida la fixture esquelética GLTF, pasaron. La prueba estática de integración falló únicamente porque el README del asset describía el fallback procedural sin incluir literalmente la palabra `fallback`; se aclaró el texto.
 - Run `46296627625` (#372) corresponde a la revisión que incluye la corrección del contrato de fallback, los shaders GLES y las comprobaciones estáticas adicionales. Estado consultado: pendiente; aún no se declara APK validada.
+
+
+## Ajuste de capacidad y empaquetado de assets — 29-11-2026
+
+- Se amplió el límite de la skin a 128 huesos. El UBO de matrices ocupa 8 KiB (128 × 64 bytes), dentro del mínimo de 16 KiB de uniform block size de GLES 3.0.
+- Se añadió una fixture binaria GLB con cabecera y chunk JSON, además de la fixture glTF con data URI.
+- La primera compilación Android llegó a mergeDebugAssets y detectó un nombre duplicado: `players/README.md` ya existía desde `data/players/README.md`. Se renombró el documento de modelo a `players/NOVA_HUMANOID_MODEL_GUIDE.md`, conservando su contenido, y se actualizó la prueba estática.
+- Run #372 pasó C++ host, validación de datos, integración estática y JUnit; falló al combinar assets por ese nombre duplicado.
+- Run #378 pasó todas las pruebas C++ host, incluida la fixture GLB binaria; al momento de esta nota continuaba con la instalación del SDK. El run todavía corresponde al commit anterior al renombrado y no valida el APK corregido.
