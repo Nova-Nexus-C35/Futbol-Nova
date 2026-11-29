@@ -201,6 +201,6 @@ Se amplió el sistema articulado procedural existente con un contrato de poses C
 - estirada del portero con brazos abiertos y caída lateral;
 - celebración con elevación de brazos y salto.
 
-El runtime registra la acción y su temporizador por jugador. Los eventos de pase/tiro de IA, pase/tiro del usuario, regate y estirada del portero activan la pose correspondiente; el temporizador vuelve automáticamente a locomoción. El cálculo no depende de Android ni de OpenGL y queda cubierto por una prueba C++ host ejecutada antes de compilar la APK.
+El runtime registra la acción y su temporizador por jugador. Los eventos de pase/tiro de IA, pase/tiro del usuario, regate y estirada del portero activan la pose correspondiente; el temporizador vuelve automáticamente a locomoción. La pose de entrada/tackle queda definida y probada en la política, pero todavía no se activa desde una resolución real de entradas porque esa mecánica no está integrada. El cálculo no depende de Android ni de OpenGL y queda cubierto por una prueba C++ host ejecutada antes de compilar la APK.
 
 **Límite:** sigue siendo animación procedural de articulaciones dibujadas por el renderer; no equivale a un modelo skinned importado ni a captura de movimiento. El siguiente bloque visual continúa siendo conectar el cargador GLB, skinning, clips de fútbol y un modelo con licencia confirmada. El fallback procedural se conserva.
