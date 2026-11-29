@@ -263,3 +263,10 @@ La especificación glTF 2.0 define canales de animación para transformaciones d
 ## Optimización de skinning por frame — 29-11-2026
 
 Se añadió un scratch reutilizable para las poses esqueléticas, matrices mundiales y estados de visita. Los 22 futbolistas ya no crean cada uno los mismos vectores temporales en cada frame; el renderer reutiliza el almacenamiento de matrices y el bloque uniforme de huesos. También se preservan nodos de articulación que estén definidos mediante matriz local en vez de TRS, siempre que no reciban canales animados incompatibles.
+
+
+## Candidato de personaje y clips CC0 — KinemIQ (29-11-2026)
+
+Se verificó el repositorio público [Kinemiq/free-game-animations](https://github.com/Kinemiq/free-game-animations): su `LICENSE` contiene CC0 1.0 Universal; el README declara un maniquí humanoide y 35 clips GLB/FBX en un rig común de 66 huesos. La lista incluye idle, walk, run, sprint, jump, fall, get-up y kick/punch-like actions; no incluye un conjunto completo de fútbol (pase, conducción, tackle, cabezazo y portero).
+
+**Decisión:** candidato apto como maniquí/rig base temporal y para locomoción, no como modelo final de futbolista. El renderer ya admite 128 huesos. No se ha importado el ZIP de Release ni se ha copiado ningún binario; antes de integrarlo se debe adquirir el GLB, comprobar el contenido real, validar los nombres de clips y registrar SHA-256/licencia dentro de assets. El pack no debe confundirse con las 460 animaciones adicionales, algunas de las cuales son CC-BY y requieren atribución.
