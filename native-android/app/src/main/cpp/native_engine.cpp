@@ -88,7 +88,7 @@ const char* FS="#version 300 es\nprecision mediump float; uniform vec4 uColor; o
 const char* IVS="#version 300 es\nlayout(location=0) in vec3 aPos;layout(location=1) in mat4 iModel;layout(location=5) in vec4 iColor;uniform mat4 uVP;out vec4 vColor;void main(){gl_Position=uVP*iModel*vec4(aPos,1.0);vColor=iColor;}";
 const char* IFS="#version 300 es\nprecision mediump float;in vec4 vColor;out vec4 frag;void main(){frag=vColor;}";
 
-const char* SKIN_VS="#version 300 es\nprecision highp float;precision highp int;layout(location=0) in vec3 aPos;layout(location=1) in uvec4 aJoints;layout(location=2) in vec4 aWeights;layout(std140) uniform Bones{mat4 uBones[64];};uniform mat4 uMVP;void main(){mat4 skin=uBones[aJoints.x]*aWeights.x+uBones[aJoints.y]*aWeights.y+uBones[aJoints.z]*aWeights.z+uBones[aJoints.w]*aWeights.w;gl_Position=uMVP*skin*vec4(aPos,1.0);}";
+const char* SKIN_VS="#version 300 es\nprecision highp float;precision highp int;layout(location=0) in vec3 aPos;layout(location=1) in uvec4 aJoints;layout(location=2) in vec4 aWeights;layout(std140) uniform Bones{mat4 uBones[128];};uniform mat4 uMVP;void main(){mat4 skin=uBones[aJoints.x]*aWeights.x+uBones[aJoints.y]*aWeights.y+uBones[aJoints.z]*aWeights.z+uBones[aJoints.w]*aWeights.w;gl_Position=uMVP*skin*vec4(aPos,1.0);}";
 const char* SKIN_FS="#version 300 es\nprecision mediump float;uniform vec4 uColor;out vec4 frag;void main(){frag=uColor;}";
 
 std::array<float,16> identity(){return {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};}
@@ -160,7 +160,7 @@ void makeSkinnedProgram(){
  if(block==GL_INVALID_INDEX){LOGE("skinned shader bone block missing");skinnedProgram=0;return;}
  glUniformBlockBinding(skinnedProgram,block,0);
  glGenBuffers(1,&skinnedBoneUbo);glBindBuffer(GL_UNIFORM_BUFFER,skinnedBoneUbo);
- glBufferData(GL_UNIFORM_BUFFER,sizeof(float)*16*64,nullptr,GL_DYNAMIC_DRAW);
+ glBufferData(GL_UNIFORM_BUFFER,sizeof(float)*16*128,nullptr,GL_DYNAMIC_DRAW);
  glBindBufferBase(GL_UNIFORM_BUFFER,0,skinnedBoneUbo);glBindBuffer(GL_UNIFORM_BUFFER,0);
 }
 void clearImportedPlayerGpu(){
@@ -169,7 +169,7 @@ void clearImportedPlayerGpu(){
 }
 bool uploadImportedPlayerGpu(){
  clearImportedPlayerGpu();
- if(!importedPlayer.valid||!skinnedProgram||importedPlayer.joints.empty()||importedPlayer.joints.size()>64)return false;
+ if(!importedPlayer.valid||!skinnedProgram||importedPlayer.joints.empty()||importedPlayer.joints.size()>128)return false;
  for(const auto& primitive:importedPlayer.primitives){
   if(primitive.vertices.empty()||primitive.indices.empty())return false;
   SkinnedGpuPrimitive gpu{};gpu.indexCount=(GLsizei)primitive.indices.size();
@@ -219,9 +219,9 @@ bool drawImportedPlayer(const std::array<float,16>& vp,V3 p,bool home,float yaw,
   else animationTime=std::fmod(std::max(0.0f,(float)matchTime),clip.duration);
  }
  std::vector<std::array<float,16>> matrices;
- if(!futbolnova::evaluateGltfSkinMatrices(importedPlayer,(size_t)clipIndex,animationTime,matrices)||matrices.size()>64)return false;
- std::array<float,16*64> boneData{};
- for(size_t i=0;i<64;i++){
+ if(!futbolnova::evaluateGltfSkinMatrices(importedPlayer,(size_t)clipIndex,animationTime,matrices)||matrices.size()>128)return false;
+ std::array<float,16*128> boneData{};
+ for(size_t i=0;i<128;i++){
   auto identityBone=identity();
   const auto& source=i<matrices.size()?matrices[i]:identityBone;
   std::copy(source.begin(),source.end(),boneData.begin()+i*16);
@@ -831,7 +831,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_nova_futbolnova_MainActivity_nati
  std::lock_guard<std::mutex> lock(stateMutex);
  futbolnova::GltfCharacterAsset candidate;std::string error;
  if(!futbolnova::loadGltfCharacterMemory(bytes.data(),bytes.size(),candidate,error)){LOGE("player model rejected: %s",error.c_str());return JNI_FALSE;}
- if(candidate.joints.size()>64||!skinnedProgram){LOGE("player model exceeds GLES skinning support");return JNI_FALSE;}
+ if(candidate.joints.size()>128||!skinnedProgram){LOGE("player model exceeds GLES skinning support");return JNI_FALSE;}
  clearImportedPlayerGpu();importedPlayer=std::move(candidate);
  if(!uploadImportedPlayerGpu()){importedPlayer=futbolnova::GltfCharacterAsset{};LOGE("player model GPU upload failed");return JNI_FALSE;}
  LOGE("player model loaded: %zu vertices, %zu joints, %zu clips",importedPlayer.vertexCount(),importedPlayer.joints.size(),importedPlayer.animations.size());
