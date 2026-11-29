@@ -6,7 +6,7 @@ El renderer admite un modelo humano esquelético opcional en:
 
 Debe ser un archivo glTF 2.0/GLB con:
 - Una malla triangular vinculada a una única skin.
-- Hasta 64 articulaciones para el presupuesto mínimo de uniform buffers GLES 3.0.
+- Hasta 128 articulaciones para el presupuesto mínimo de uniform buffers GLES 3.0.
 - Atributos POSITION, JOINTS_0 y WEIGHTS_0; NORMAL y TEXCOORD_0 son opcionales.
 - Clips de animación con canales translation, rotation o scale.
 - Buffers embebidos en GLB o data URIs.
