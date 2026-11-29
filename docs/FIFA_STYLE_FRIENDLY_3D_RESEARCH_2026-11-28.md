@@ -242,3 +242,10 @@ Se añadió `native-android/app/src/main/assets/players/README.md` con el contra
 | [Snehasis-Das/Skeletal_Animation_Engine](https://github.com/Snehasis-Das/Skeletal_Animation_Engine) | No se verificó archivo LICENSE independiente | Ejemplo didáctico C++ de skeleton, inverse-bind y GPU skinning | No reutilizar código hasta confirmar una licencia explícita. Solo comparar conceptos. |
 
 La especificación glTF 2.0 define canales de animación para transformaciones de nodos y morph weights, y recomienda que clips como Walk y Run sean acciones autocontenidas. La selección de clips del runtime se basa en esa separación; los detalles de mezcla entre clips aún deben desarrollarse. <https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html>
+
+
+## Seguimiento de CI de la importación GLB — 29-11-2026
+
+- Run `46296258966` (#350) detectó que el inspector anterior `inspectGltfMemory` se había perdido durante la ampliación del header. Se restauró la función.
+- Run `46296461033` (#364): todas las pruebas C++ host, incluida la fixture esquelética GLTF, pasaron. La prueba estática de integración falló únicamente porque el README del asset describía el fallback procedural sin incluir literalmente la palabra `fallback`; se aclaró el texto.
+- Run `46296627625` (#372) corresponde a la revisión que incluye la corrección del contrato de fallback, los shaders GLES y las comprobaciones estáticas adicionales. Estado consultado: pendiente; aún no se declara APK validada.
