@@ -248,7 +248,7 @@ require("nativeLoadPlayerModel" in activity and "players/nova_humanoid.glb" in a
         "Android must load the optional GLB asset on the active OpenGL context")
 require("drawImportedPlayer(" in engine and "if(drawImportedPlayer(" in engine,
         "match actors must prefer the imported humanoid renderer when a valid model is available")
-require("fallback" in (ROOT / "native-android/app/src/main/assets/players/README.md").read_text(encoding="utf-8"),
+require("fallback" in (ROOT / "native-android/app/src/main/assets/players/NOVA_HUMANOID_MODEL_GUIDE.md").read_text(encoding="utf-8"),
         "missing or invalid humanoid assets must retain the procedural fallback")
 
 require("cgltf_attribute_type_joints" in gltf_pipeline and "cgltf_attribute_type_weights" in gltf_pipeline,
