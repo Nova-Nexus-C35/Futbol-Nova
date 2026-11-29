@@ -236,6 +236,19 @@ require("GltfAssetPipeline.h" in engine and "third_party/cgltf/cgltf_impl.cpp" i
         "native Android renderer must compile the MIT cgltf 2.0 parser as its model import boundary")
 require((ROOT / "tools/test_gltf_asset_pipeline.cpp").is_file() and "inspectGltfMemory(" in (ROOT / "native-android/app/src/main/cpp/GltfAssetPipeline.h").read_text(encoding="utf-8"),
         "GLB/glTF memory parser must have a host regression test and reject invalid data")
+gltf_pipeline = (ROOT / "native-android/app/src/main/cpp/GltfAssetPipeline.h").read_text(encoding="utf-8")
+gltf_tests = (ROOT / "tools/test_gltf_asset_pipeline.cpp").read_text(encoding="utf-8")
+require("loadGltfCharacterMemory(" in gltf_pipeline and "GltfCharacterPrimitive" in gltf_pipeline,
+        "glTF loader must extract skinned triangle geometry rather than only inspect metadata")
+require("cgltf_attribute_type_joints" in gltf_pipeline and "cgltf_attribute_type_weights" in gltf_pipeline,
+        "glTF loader must read standard joint and weight vertex attributes")
+require("evaluateGltfSkinMatrices(" in gltf_pipeline and "skinGltfPosition(" in gltf_pipeline,
+        "glTF animation must evaluate joint hierarchy and provide a CPU skinning fallback")
+require("GltfInterpolation::CubicSpline" in gltf_pipeline and "h00* p0" not in gltf_pipeline,
+        "glTF animation evaluator must support STEP, LINEAR and cubic-spline interpolation")
+require("loadGltfCharacterMemory(" in gltf_tests and "skinGltfPosition(" in gltf_tests and "CubicSpline" in gltf_tests,
+        "host tests must exercise skinned mesh import, CPU deformation and cubic interpolation")
+
 require("std::array<V3,22> players" in engine, "native match must retain 22 player actors")
 require("void updateKeeper" in engine and "takeShot" in engine,
         "basic goalkeeper and opponent decision logic must remain connected")
