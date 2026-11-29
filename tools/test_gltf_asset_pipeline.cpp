@@ -34,6 +34,7 @@ int main(){
  futbolnova::GltfCharacterAsset character;
  expect(futbolnova::loadGltfCharacterMemory(skinned,sizeof(skinned)-1,character,error),"embedded skinned glTF fixture must load");
  expect(character.valid&&character.joints.size()==1,"loader must extract one humanoid joint");
+ expect(character.copyright=="Test CC-BY attribution","loader must preserve source attribution metadata for licensed models");
  expect(character.primitives.size()==1&&character.vertexCount()==3,"loader must extract the skinned triangle mesh");
  expect(character.primitives[0].indices.size()==3,"loader must preserve mesh indices");
  expect(character.animations.size()==1&&character.animations[0].name=="IdleToRun","loader must extract animation clips");
