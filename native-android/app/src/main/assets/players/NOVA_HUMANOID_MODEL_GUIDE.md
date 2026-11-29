@@ -16,3 +16,17 @@ Los nombres de clips se usan para seleccionar acciones. Convenciones recomendada
 La importación se realiza al crear el contexto OpenGL. Si el archivo no existe o falla la validación, el partido conserva automáticamente el fallback procedural actual.
 
 **Derechos:** incluir únicamente modelos originales NOVA o recursos cuya licencia y atribución de ese archivo concreto se hayan verificado. No asumir que todo un repositorio público o un pack completo tiene una licencia uniforme. Registrar la procedencia, licencia, autor y avisos del modelo añadido.
+
+
+## Candidato preferido para primera prueba
+
+**Footballer — Vinish.dev**  
+Ficha: https://vinish.dev/free-3d-models/athletes
+
+- GLB de 705 KB, 13,880 triángulos, altura aproximada 1.80 m.
+- Rig de 17 huesos; clips `Idle`, `Walk`, `Run`.
+- Convención de la ficha: Y arriba, +Z hacia delante, pies en el origen.
+- Licencia CC BY 4.0. Incluir esta atribución en los créditos del juego:  
+  `"Footballer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0`
+
+Este modelo aún no está empaquetado. Antes de copiarlo a `nova_humanoid.glb`, validar el archivo real, el material/UV, los nombres exactos de clips y la compatibilidad de atributos. La atribución debe conservarse también en `asset.copyright` y en los créditos del producto.
