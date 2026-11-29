@@ -35,6 +35,19 @@ inline const char* gltfResultName(cgltf_result result){
     }
 }
 
+inline bool inspectGltfMemory(const void* bytes,size_t byteCount,GltfAssetInfo& info,std::string& error){
+    info=GltfAssetInfo{};error.clear();
+    if(!bytes||!byteCount){error="empty_asset";return false;}
+    cgltf_options options{};cgltf_data* data=nullptr;
+    cgltf_result result=cgltf_parse(&options,bytes,byteCount,&data);
+    if(result!=cgltf_result_success){error=std::string("parse:")+gltfResultName(result);if(data)cgltf_free(data);return false;}
+    result=cgltf_validate(data);
+    if(result!=cgltf_result_success){error=std::string("validate:")+gltfResultName(result);cgltf_free(data);return false;}
+    info.nodeCount=data->nodes_count;info.meshCount=data->meshes_count;info.skinCount=data->skins_count;
+    info.animationCount=data->animations_count;info.materialCount=data->materials_count;
+    cgltf_free(data);return true;
+}
+
 // Parse and validate a glTF 2.0 JSON or GLB memory block without taking ownership
 // of the caller's bytes. This is the lightweight import boundary for future player assets.
 
