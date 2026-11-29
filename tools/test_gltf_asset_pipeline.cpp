@@ -1,8 +1,11 @@
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <vector>
 #include "GltfAssetPipeline.h"
 static void expect(bool ok,const char*message){if(!ok){std::cerr<<"FAIL: "<<message<<"\n";std::exit(1);}}
+static bool near(float a,float b){return std::abs(a-b)<0.001f;}
 int main(){
  const char valid[]="{\"asset\":{\"version\":\"2.0\",\"generator\":\"Futbol Nova test\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"name\":\"Root\"}]}";
  futbolnova::GltfAssetInfo info;std::string error;
@@ -12,6 +15,24 @@ int main(){
  expect(!futbolnova::inspectGltfMemory(malformed,sizeof(malformed)-1,info,error),"malformed glTF must fail closed");
  expect(!error.empty(),"malformed asset must return a diagnostic");
  expect(!futbolnova::inspectGltfMemory(nullptr,0,info,error),"empty asset must fail closed");
- expect(!info.hasSkinnedAnimatedMesh(),"static scene without a mesh/skin/animation must not be accepted as a skinned footballer");
- std::cout<<"PASS: cgltf parses valid glTF 2.0 data and rejects malformed/empty assets.\n";
+ expect(!info.hasSkinnedAnimatedMesh(),"static scene without mesh/skin/animation must not be accepted as a skinned footballer");
+
+ const char skinned[] = R"GLTF({"asset":{"version":"2.0","generator":"Futbol Nova test fixture"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"PlayerRoot","children":[1],"mesh":0,"skin":0},{"name":"Hips"}],"meshes":[{"name":"PlayerMesh","primitives":[{"attributes":{"POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2},"indices":3}]}],"skins":[{"name":"Humanoid","joints":[1],"skeleton":1,"inverseBindMatrices":4}],"animations":[{"name":"IdleToRun","samplers":[{"input":5,"output":6,"interpolation":"LINEAR"}],"channels":[{"sampler":0,"target":{"node":1,"path":"translation"}}]}],"buffers":[{"byteLength":200,"uri":"data:application/octet-stream;base64,AAAAvwAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAABAAIAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAA="}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12},{"buffer":0,"byteOffset":48,"byteLength":48},{"buffer":0,"byteOffset":96,"byteLength":6},{"buffer":0,"byteOffset":104,"byteLength":64},{"buffer":0,"byteOffset":168,"byteLength":8},{"buffer":0,"byteOffset":176,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[-0.5,0,0],"max":[0.5,1,0]},{"bufferView":1,"componentType":5121,"count":3,"type":"VEC4"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC4"},{"bufferView":3,"componentType":5123,"count":3,"type":"SCALAR"},{"bufferView":4,"componentType":5126,"count":1,"type":"MAT4"},{"bufferView":5,"componentType":5126,"count":2,"type":"SCALAR","min":[0],"max":[1]},{"bufferView":6,"componentType":5126,"count":2,"type":"VEC3"}]})GLTF";
+ futbolnova::GltfCharacterAsset character;
+ expect(futbolnova::loadGltfCharacterMemory(skinned,sizeof(skinned)-1,character,error),"embedded skinned glTF fixture must load");
+ expect(character.valid&&character.joints.size()==1,"loader must extract one humanoid joint");
+ expect(character.primitives.size()==1&&character.vertexCount()==3,"loader must extract the skinned triangle mesh");
+ expect(character.primitives[0].indices.size()==3,"loader must preserve mesh indices");
+ expect(character.animations.size()==1&&character.animations[0].name=="IdleToRun","loader must extract animation clips");
+ expect(character.animations[0].duration==1.0f,"clip duration must come from animation keyframe times");
+ const auto& vertex=character.primitives[0].vertices[0];
+ expect(vertex.joints[0]==0&&near(vertex.weights[0],1.0f),"vertex joint weights must be decoded and normalized");
+ float pose[4]{};
+ expect(futbolnova::sampleGltfTrack(character.animations[0].tracks[0],.5f,pose,4),"animation sampler must evaluate intermediate time");
+ expect(near(pose[1],.5f),"linear translation animation must interpolate between keyframes");
+ std::vector<std::array<float,16>> skinMatrices;
+ expect(futbolnova::evaluateGltfSkinMatrices(character,0,.5f,skinMatrices),"hierarchical skin matrices must evaluate");
+ expect(skinMatrices.size()==1&&near(skinMatrices[0][13],.5f),"animated joint matrix must include sampled translation");
+
+ std::cout<<"PASS: glTF parse, skinned mesh, joints, weights, animation sampling and skin matrices.\n";
 }
