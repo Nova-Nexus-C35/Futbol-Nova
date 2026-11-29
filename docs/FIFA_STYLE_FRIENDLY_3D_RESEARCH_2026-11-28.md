@@ -215,3 +215,19 @@ El evaluador calcula transformaciones jerárquicas y matrices finales de skin, c
 **Pruebas:** el fixture glTF de CI contiene un triángulo esquelético, un hueso, pesos, inverse-bind y una animación embebida. La prueba verifica extracción, interpolación, matrices jerárquicas y deformación CPU; también comprueba interpolación CUBICSPLINE. La CI de esta revisión debe completar antes de declarar el pipeline validado.
 
 **Límites actuales, explícitos:** el loader trabaja con un mesh node skinned y una skin por archivo; acepta buffers GLB embebidos y data URIs, no resuelve todavía archivos externos .bin/texturas; requiere primitivas trianguladas con POSITION/JOINTS_0/WEIGHTS_0; morph targets, Draco/meshopt y extensiones no están implementados. La extracción/evaluación ya existe, pero todavía falta conectar el asset al renderer GLES, añadir shader GPU skinning/materiales y suministrar un modelo humano con licencia de cada recurso verificada. El jugador procedural actual sigue siendo el fallback activo.
+
+
+## Renderer de personajes GLB — conexión OpenGL ES 3.0 (29-11-2026)
+
+La importación ahora está conectada al partido, no solo al parser:
+
+- El renderer crea un programa GLES 3.0 de skinning con atributos POSITION, JOINTS_0 y WEIGHTS_0 y un Uniform Buffer Object con hasta 64 matrices de hueso.
+- Las mallas e índices del GLB se cargan a VAO/VBO/EBO en el hilo/contexto OpenGL.
+- Para cada futbolista, se elige un clip por nombre y estado (idle, walk/run/sprint, pass, shot, dribble, tackle, dive/save, celebration); si no existe coincidencia se usa el primer clip.
+- Se evalúan las matrices por jugador y se actualiza el UBO antes de dibujar cada primitive.
+- Java busca el recurso opcional `app/src/main/assets/players/nova_humanoid.glb` y lo entrega por JNI. El tamaño se limita a 40 MiB.
+- Si no existe, falla la validación, o el shader no está disponible, el jugador procedural continúa como fallback.
+
+Se añadió `native-android/app/src/main/assets/players/README.md` con el contrato de importación y las condiciones de licencia.
+
+**Importante:** todavía no se ha añadido un modelo humano GLB a los assets, por lo que la APK actual seguirá mostrando los jugadores procedurales hasta incorporar un modelo con licencia comprobada. El shader dibuja el kit con color sólido; texturas PBR, normales iluminadas, materiales y varios skins siguen pendientes. No se afirma que ya se vea un futbolista humano importado hasta probar un asset real en Android.
