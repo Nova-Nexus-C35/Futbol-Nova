@@ -242,6 +242,8 @@ require("loadGltfCharacterMemory(" in gltf_pipeline and "GltfCharacterPrimitive"
         "glTF loader must extract skinned triangle geometry rather than only inspect metadata")
 require("makeSkinnedProgram()" in engine and "glDrawElements(GL_TRIANGLES" in engine and "GL_UNIFORM_BUFFER" in engine,
         "imported skinned characters must be uploaded and drawn through the GLES 3.0 skinning path")
+require("const char* SKIN_VS=" in engine and "const char* SKIN_FS=" in engine,
+        "GLES skinned renderer must define its vertex and fragment shaders")
 require("nativeLoadPlayerModel" in activity and "players/nova_humanoid.glb" in activity,
         "Android must load the optional GLB asset on the active OpenGL context")
 require("drawImportedPlayer(" in engine and "if(drawImportedPlayer(" in engine,
