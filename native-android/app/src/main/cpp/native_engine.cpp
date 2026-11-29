@@ -9,6 +9,9 @@
 #include <time.h>
 #include <mutex>
 #include <cstddef>
+#include <string>
+#include <cctype>
+#include <cstdint>
 #include "MatchRestartPolicy.h"
 #include "MatchStatistics.h"
 #include "PlayerMotionPolicy.h"
@@ -22,6 +25,7 @@ struct V3 { float x,y,z; };
 struct Vertex { float x,y,z; };
 struct Mesh { GLuint vao=0,vbo=0; GLsizei count=0; GLenum mode=GL_TRIANGLES; };
 struct SphereInstance { std::array<float,16> model{}; float color[4]{1,1,1,1}; };
+struct SkinnedGpuPrimitive { GLuint vao=0,vbo=0,ebo=0; GLsizei indexCount=0; };
 std::mutex stateMutex;
 futbolnova::FixedStepClock fixedStepClock;
 double lastFrameTime=0.0;
@@ -31,6 +35,11 @@ bool activeShotOnTarget=false;
 GLuint program=0; GLint mvpLoc=-1,colorLoc=-1;
 GLuint sphereInstanceProgram=0,sphereInstanceVbo=0;GLint sphereVpLoc=-1;
 std::vector<SphereInstance> sphereInstances;
+futbolnova::GltfCharacterAsset importedPlayer;
+std::vector<SkinnedGpuPrimitive> importedPlayerMeshes;
+GLuint skinnedProgram=0,skinnedBoneUbo=0;
+GLint skinnedMvpLoc=-1,skinnedColorLoc=-1;
+bool importedPlayerGpuReady=false;
 int screenW=1,screenH=1; bool paused=false;
 float stickX=0,stickY=0; bool shoot=false,pass=false,skill=false,pressure=false; int joystickPointer=-1,pressurePointer=-1;
 float ballX=0,ballZ=.72f,ballY=.22f,ballVX=0,ballVY=0,ballVZ=0,ballReleaseTimer=0.0f;
@@ -137,6 +146,96 @@ void tickPlayerActions(float dt){
 GLuint shader(GLenum type,const char*src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char log[1024];glGetShaderInfoLog(s,1024,nullptr,log);LOGE("shader: %s",log);}return s;}
 void makeProgram(){GLuint v=shader(GL_VERTEX_SHADER,VS),f=shader(GL_FRAGMENT_SHADER,FS);program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);mvpLoc=glGetUniformLocation(program,"uMVP");colorLoc=glGetUniformLocation(program,"uColor");}
 void makeSphereInstanceProgram(){GLuint v=shader(GL_VERTEX_SHADER,IVS),f=shader(GL_FRAGMENT_SHADER,IFS);sphereInstanceProgram=glCreateProgram();glAttachShader(sphereInstanceProgram,v);glAttachShader(sphereInstanceProgram,f);glLinkProgram(sphereInstanceProgram);glDeleteShader(v);glDeleteShader(f);sphereVpLoc=glGetUniformLocation(sphereInstanceProgram,"uVP");}
+void makeSkinnedProgram(){
+ GLuint v=shader(GL_VERTEX_SHADER,SKIN_VS),f=shader(GL_FRAGMENT_SHADER,SKIN_FS);
+ skinnedProgram=glCreateProgram();glAttachShader(skinnedProgram,v);glAttachShader(skinnedProgram,f);glLinkProgram(skinnedProgram);
+ glDeleteShader(v);glDeleteShader(f);
+ GLint linked=0;glGetProgramiv(skinnedProgram,GL_LINK_STATUS,&linked);
+ if(!linked){char log[1024];glGetProgramInfoLog(skinnedProgram,1024,nullptr,log);LOGE("skinned program: %s",log);skinnedProgram=0;return;}
+ skinnedMvpLoc=glGetUniformLocation(skinnedProgram,"uMVP");skinnedColorLoc=glGetUniformLocation(skinnedProgram,"uColor");
+ GLuint block=glGetUniformBlockIndex(skinnedProgram,"Bones");
+ if(block==GL_INVALID_INDEX){LOGE("skinned shader bone block missing");skinnedProgram=0;return;}
+ glUniformBlockBinding(skinnedProgram,block,0);
+ glGenBuffers(1,&skinnedBoneUbo);glBindBuffer(GL_UNIFORM_BUFFER,skinnedBoneUbo);
+ glBufferData(GL_UNIFORM_BUFFER,sizeof(float)*16*64,nullptr,GL_DYNAMIC_DRAW);
+ glBindBufferBase(GL_UNIFORM_BUFFER,0,skinnedBoneUbo);glBindBuffer(GL_UNIFORM_BUFFER,0);
+}
+void clearImportedPlayerGpu(){
+ for(auto& mesh:importedPlayerMeshes){if(mesh.vao)glDeleteVertexArrays(1,&mesh.vao);if(mesh.vbo)glDeleteBuffers(1,&mesh.vbo);if(mesh.ebo)glDeleteBuffers(1,&mesh.ebo);}
+ importedPlayerMeshes.clear();importedPlayerGpuReady=false;
+}
+bool uploadImportedPlayerGpu(){
+ clearImportedPlayerGpu();
+ if(!importedPlayer.valid||!skinnedProgram||importedPlayer.joints.empty()||importedPlayer.joints.size()>64)return false;
+ for(const auto& primitive:importedPlayer.primitives){
+  if(primitive.vertices.empty()||primitive.indices.empty())return false;
+  SkinnedGpuPrimitive gpu{};gpu.indexCount=(GLsizei)primitive.indices.size();
+  glGenVertexArrays(1,&gpu.vao);glGenBuffers(1,&gpu.vbo);glGenBuffers(1,&gpu.ebo);
+  glBindVertexArray(gpu.vao);
+  glBindBuffer(GL_ARRAY_BUFFER,gpu.vbo);
+  glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(primitive.vertices.size()*sizeof(futbolnova::GltfCharacterVertex)),primitive.vertices.data(),GL_STATIC_DRAW);
+  glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(futbolnova::GltfCharacterVertex),(const void*)offsetof(futbolnova::GltfCharacterVertex,position));
+  glEnableVertexAttribArray(1);glVertexAttribIPointer(1,4,GL_UNSIGNED_SHORT,sizeof(futbolnova::GltfCharacterVertex),(const void*)offsetof(futbolnova::GltfCharacterVertex,joints));
+  glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,sizeof(futbolnova::GltfCharacterVertex),(const void*)offsetof(futbolnova::GltfCharacterVertex,weights));
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,gpu.ebo);
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER,(GLsizeiptr)(primitive.indices.size()*sizeof(uint32_t)),primitive.indices.data(),GL_STATIC_DRAW);
+  glBindVertexArray(0);importedPlayerMeshes.push_back(gpu);
+ }
+ importedPlayerGpuReady=!importedPlayerMeshes.empty();
+ return importedPlayerGpuReady;
+}
+int selectPlayerAnimation(int action,float motion,bool celebrating){
+ if(importedPlayer.animations.empty())return -1;
+ std::vector<std::string> preferred;
+ if(celebrating)preferred={"celebrat","victory"};
+ else if(action==(int)futbolnova::PlayerAction::Shot)preferred={"shot","shoot","kick"};
+ else if(action==(int)futbolnova::PlayerAction::Pass)preferred={"pass"};
+ else if(action==(int)futbolnova::PlayerAction::Dribble)preferred={"dribble","run"};
+ else if(action==(int)futbolnova::PlayerAction::Tackle)preferred={"tackle","slide"};
+ else if(action==(int)futbolnova::PlayerAction::KeeperDive)preferred={"dive","save","fall"};
+ else if(motion>.72f)preferred={"sprint","run"};
+ else if(motion>.06f)preferred={"run","walk","jog"};
+ else preferred={"idle","stand"};
+ for(const auto& key:preferred)for(size_t i=0;i<importedPlayer.animations.size();i++){
+  std::string name=importedPlayer.animations[i].name;
+  std::transform(name.begin(),name.end(),name.begin(),[](unsigned char ch){return (char)std::tolower(ch);});
+  if(name.find(key)!=std::string::npos)return (int)i;
+ }
+ return 0;
+}
+bool drawImportedPlayer(const std::array<float,16>& vp,V3 p,bool home,float yaw,int slot,float motion,bool celebrating){
+ if(!importedPlayerGpuReady||!skinnedProgram)return false;
+ int action=playerActionType[(size_t)slot];
+ int clipIndex=selectPlayerAnimation(action,motion,celebrating);
+ if(clipIndex<0)return false;
+ const auto& clip=importedPlayer.animations[(size_t)clipIndex];
+ float animationTime=0.0f;
+ if(clip.duration>0.0001f){
+  if(action!=(int)futbolnova::PlayerAction::None&&playerActionDuration[(size_t)slot]>0.0f)
+   animationTime=std::clamp(1.0f-playerActionTimer[(size_t)slot]/playerActionDuration[(size_t)slot],0.0f,1.0f)*clip.duration;
+  else animationTime=std::fmod(std::max(0.0f,(float)matchTime),clip.duration);
+ }
+ std::vector<std::array<float,16>> matrices;
+ if(!futbolnova::evaluateGltfSkinMatrices(importedPlayer,(size_t)clipIndex,animationTime,matrices)||matrices.size()>64)return false;
+ std::array<float,16*64> boneData{};
+ for(size_t i=0;i<64;i++){
+  auto identityBone=identity();
+  const auto& source=i<matrices.size()?matrices[i]:identityBone;
+  std::copy(source.begin(),source.end(),boneData.begin()+i*16);
+ }
+ glUseProgram(skinnedProgram);
+ auto playerModel=model(p.x,p.y,p.z,1.0f,1.0f,1.0f,yaw);
+ auto mvp=mul(vp,playerModel);
+ glUniformMatrix4fv(skinnedMvpLoc,1,GL_FALSE,mvp.data());
+ V3 kit=((slot%11)==0)?teamKitKeeper[home?0:1]:teamKitShirt[home?0:1];
+ glUniform4f(skinnedColorLoc,kit.x,kit.y,kit.z,1.0f);
+ glBindBuffer(GL_UNIFORM_BUFFER,skinnedBoneUbo);
+ glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(boneData),boneData.data());
+ glBindBufferBase(GL_UNIFORM_BUFFER,0,skinnedBoneUbo);
+ for(const auto& primitive:importedPlayerMeshes){glBindVertexArray(primitive.vao);glDrawElements(GL_TRIANGLES,primitive.indexCount,GL_UNSIGNED_INT,nullptr);}
+ glBindVertexArray(0);
+ return true;
+}
 Mesh mesh(const std::vector<Vertex>&v,GLenum mode=GL_TRIANGLES){Mesh m;m.mode=mode;m.count=(GLsizei)v.size();glGenVertexArrays(1,&m.vao);glGenBuffers(1,&m.vbo);glBindVertexArray(m.vao);glBindBuffer(GL_ARRAY_BUFFER,m.vbo);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)0);glBindVertexArray(0);return m;}
 Mesh makeSphere(){std::vector<Vertex>v;const int rings=12,segs=16;for(int i=0;i<rings;i++){float a1=-1.5707963f+3.1415926f*i/rings,a2=-1.5707963f+3.1415926f*(i+1)/rings;for(int j=0;j<segs;j++){float b1=6.2831853f*j/segs,b2=6.2831853f*(j+1)/segs;auto p=[](float a,float b){return Vertex{std::cos(a)*std::cos(b),std::sin(a),std::cos(a)*std::sin(b)};};Vertex p1=p(a1,b1),p2=p(a2,b1),p3=p(a2,b2),p4=p(a1,b2);v.insert(v.end(),{p1,p2,p3,p1,p3,p4});}}return mesh(v);}
 Mesh makeBodyMesh(const float*ys,const float*rx,const float*rz,int rings){
@@ -297,6 +396,8 @@ void updateGoalSequence(float dt){
 }
 void drawPlayer(const std::array<float,16>&vp,V3 p,bool home,float yaw,int slot,float motion,float phase){
  bool goalkeeper=(slot%11)==0;
+ bool importedCelebration=goalSequencePhase==1&&((slot<11)==goalScoringHome)&&!goalkeeper;
+ if(drawImportedPlayer(vp,p,home,yaw,slot,motion,importedCelebration))return;
  int team=home?0:1;
  V3 shirt=goalkeeper?teamKitKeeper[(size_t)team]:teamKitShirt[(size_t)team];
  V3 trim=teamKitTrim[(size_t)team],shorts=teamKitShorts[(size_t)team],socks=teamKitSocks[(size_t)team];
@@ -716,7 +817,24 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;sphereInstances.clear();broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);playerActionType.fill((int)futbolnova::PlayerAction::None);playerActionTimer.fill(0.0f);playerActionDuration.fill(0.0f);makeProgram();makeSphereInstanceProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;sphereInstances.clear();broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);playerActionType.fill((int)futbolnova::PlayerAction::None);playerActionTimer.fill(0.0f);playerActionDuration.fill(0.0f);makeProgram();makeSphereInstanceProgram();makeSkinnedProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_nova_futbolnova_MainActivity_nativeLoadPlayerModel(JNIEnv* env,jclass,jbyteArray modelBytes){
+ if(!modelBytes)return JNI_FALSE;
+ const jsize length=env->GetArrayLength(modelBytes);
+ if(length<=0||length>40*1024*1024)return JNI_FALSE;
+ std::vector<uint8_t> bytes((size_t)length);
+ env->GetByteArrayRegion(modelBytes,0,length,reinterpret_cast<jbyte*>(bytes.data()));
+ if(env->ExceptionCheck()){env->ExceptionClear();return JNI_FALSE;}
+ std::lock_guard<std::mutex> lock(stateMutex);
+ futbolnova::GltfCharacterAsset candidate;std::string error;
+ if(!futbolnova::loadGltfCharacterMemory(bytes.data(),bytes.size(),candidate,error)){LOGE("player model rejected: %s",error.c_str());return JNI_FALSE;}
+ if(candidate.joints.size()>64||!skinnedProgram){LOGE("player model exceeds GLES skinning support");return JNI_FALSE;}
+ clearImportedPlayerGpu();importedPlayer=std::move(candidate);
+ if(!uploadImportedPlayerGpu()){importedPlayer=futbolnova::GltfCharacterAsset{};LOGE("player model GPU upload failed");return JNI_FALSE;}
+ LOGE("player model loaded: %zu vertices, %zu joints, %zu clips",importedPlayer.vertexCount(),importedPlayer.joints.size(),importedPlayer.animations.size());
+ return JNI_TRUE;
+}
+
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeSetStadiumTheme(
     JNIEnv*,jclass,jint seating,jint accent,jint roof,jint secondary){
  std::lock_guard<std::mutex> lock(stateMutex);
