@@ -1,4 +1,6 @@
 #include <cmath>
+#include <cstring>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -10,7 +12,18 @@ int main(){
  const char valid[]="{\"asset\":{\"version\":\"2.0\",\"generator\":\"Futbol Nova test\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"name\":\"Root\"}]}";
  futbolnova::GltfAssetInfo info;std::string error;
  expect(futbolnova::inspectGltfMemory(valid,sizeof(valid)-1,info,error),"valid glTF 2.0 JSON must parse and validate");
+
  expect(info.nodeCount==1&&info.meshCount==0,"parser must report scene node counts accurately");
+ const std::string glbJson="{\\"asset\\":{\\"version\\":\\"2.0\\"},\\"scene\\":0,\\"scenes\\":[{\\"nodes\\":[0]}],\\"nodes\\":[{\\"name\\":\\"GLBRoot\\"}]}";
+ std::string paddedJson=glbJson;while(paddedJson.size()%4)paddedJson.push_back(' ');
+ std::vector<uint8_t> glb(20+paddedJson.size(),0);
+ auto writeU32=[&](size_t offset,uint32_t value){for(int byte=0;byte<4;byte++)glb[offset+(size_t)byte]=(uint8_t)((value>>(byte*8))&0xff);};
+ writeU32(0,0x46546c67u);writeU32(4,2u);writeU32(8,(uint32_t)glb.size());
+ writeU32(12,(uint32_t)paddedJson.size());writeU32(16,0x4e4f534au);
+ std::memcpy(glb.data()+20,paddedJson.data(),paddedJson.size());
+ expect(futbolnova::inspectGltfMemory(glb.data(),glb.size(),info,error),"binary GLB container must parse and validate");
+ expect(info.nodeCount==1,"GLB parser must expose scene node metadata");
+
  const char malformed[]="{not-json";
  expect(!futbolnova::inspectGltfMemory(malformed,sizeof(malformed)-1,info,error),"malformed glTF must fail closed");
  expect(!error.empty(),"malformed asset must return a diagnostic");
