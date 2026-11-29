@@ -189,3 +189,18 @@ Se incorporó `cgltf 1.15` desde `jkuhlmann/cgltf` bajo licencia MIT, conservand
 - Artefacto GitHub: ID `15283621965`, ZIP 3,567,897 bytes, SHA-256 `cffab2c430863c1c7d1e83d96adc2ce579129c327345c4140b3b9a101921ffdf`, vence 2026-12-12.
 - APK: 4,081,632 bytes; SHA-256 `823d98a23ab455ddcd37802b7d8641622f5e2cb1c5dcb9a6639b3e2d907d8163`.
 - Biblioteca ARM64: `lib/arm64-v8a/libfutbolnova.so`, 657,416 bytes.
+
+
+## Acciones deportivas y animación procedural — 29-11-2026
+
+Se amplió el sistema articulado procedural existente con un contrato de poses C++ puro y testeable (`PlayerAnimationPolicy.h`). Ahora se calculan poses diferenciadas para:
+- locomoción idle/carrera con balanceo contralateral;
+- pase y tiro con extensión de la pierna de golpeo, elevación de rodilla y compensación del tronco/brazos;
+- regate con toques alternos;
+- entrada deslizante/entrada de tackle con extensión y desplazamiento del cuerpo;
+- estirada del portero con brazos abiertos y caída lateral;
+- celebración con elevación de brazos y salto.
+
+El runtime registra la acción y su temporizador por jugador. Los eventos de pase/tiro de IA, pase/tiro del usuario, regate y estirada del portero activan la pose correspondiente; el temporizador vuelve automáticamente a locomoción. El cálculo no depende de Android ni de OpenGL y queda cubierto por una prueba C++ host ejecutada antes de compilar la APK.
+
+**Límite:** sigue siendo animación procedural de articulaciones dibujadas por el renderer; no equivale a un modelo skinned importado ni a captura de movimiento. El siguiente bloque visual continúa siendo conectar el cargador GLB, skinning, clips de fútbol y un modelo con licencia confirmada. El fallback procedural se conserva.
