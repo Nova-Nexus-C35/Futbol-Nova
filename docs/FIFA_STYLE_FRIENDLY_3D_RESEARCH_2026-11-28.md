@@ -204,3 +204,14 @@ Se amplió el sistema articulado procedural existente con un contrato de poses C
 El runtime registra la acción y su temporizador por jugador. Los eventos de pase/tiro de IA, pase/tiro del usuario, regate y estirada del portero activan la pose correspondiente; el temporizador vuelve automáticamente a locomoción. La pose de entrada/tackle queda definida y probada en la política, pero todavía no se activa desde una resolución real de entradas porque esa mecánica no está integrada. El cálculo no depende de Android ni de OpenGL y queda cubierto por una prueba C++ host ejecutada antes de compilar la APK.
 
 **Límite:** sigue siendo animación procedural de articulaciones dibujadas por el renderer; no equivale a un modelo skinned importado ni a captura de movimiento. El siguiente bloque visual continúa siendo conectar el cargador GLB, skinning, clips de fútbol y un modelo con licencia confirmada. El fallback procedural se conserva.
+
+
+## Pipeline glTF/GLB de futbolista esquelético — 29-11-2026
+
+Se amplió `GltfAssetPipeline.h`: ya no es solo un inspector de metadatos. El cargador extrae mallas trianguladas, posiciones, normales/UV opcionales, índices, cuatro influencias JOINTS_0/WEIGHTS_0 por vértice, jerarquía de articulaciones, matrices inverse-bind y clips de animación dirigidos a translation/rotation/scale. Los pesos se validan y normalizan; los índices de hueso y de vértice se comprueban antes de aceptar el recurso.
+
+El evaluador calcula transformaciones jerárquicas y matrices finales de skin, con soporte STEP, LINEAR (interpolación normalizada de cuaterniones) y CUBICSPLINE (Hermite). Se incluye una ruta de skinning CPU para dispositivos o pruebas que no utilicen todavía el shader GPU.
+
+**Pruebas:** el fixture glTF de CI contiene un triángulo esquelético, un hueso, pesos, inverse-bind y una animación embebida. La prueba verifica extracción, interpolación, matrices jerárquicas y deformación CPU; también comprueba interpolación CUBICSPLINE. La CI de esta revisión debe completar antes de declarar el pipeline validado.
+
+**Límites actuales, explícitos:** el loader trabaja con un mesh node skinned y una skin por archivo; acepta buffers GLB embebidos y data URIs, no resuelve todavía archivos externos .bin/texturas; requiere primitivas trianguladas con POSITION/JOINTS_0/WEIGHTS_0; morph targets, Draco/meshopt y extensiones no están implementados. La extracción/evaluación ya existe, pero todavía falta conectar el asset al renderer GLES, añadir shader GPU skinning/materiales y suministrar un modelo humano con licencia de cada recurso verificada. El jugador procedural actual sigue siendo el fallback activo.
