@@ -231,3 +231,14 @@ La importación ahora está conectada al partido, no solo al parser:
 Se añadió `native-android/app/src/main/assets/players/README.md` con el contrato de importación y las condiciones de licencia.
 
 **Importante:** todavía no se ha añadido un modelo humano GLB a los assets, por lo que la APK actual seguirá mostrando los jugadores procedurales hasta incorporar un modelo con licencia comprobada. El shader dibuja el kit con color sólido; texturas PBR, normales iluminadas, materiales y varios skins siguen pendientes. No se afirma que ya se vea un futbolista humano importado hasta probar un asset real en Android.
+
+
+### Comparación adicional de renderizadores y licencias — 29-11-2026
+
+| Proyecto público | Licencia verificada | Aporte útil | Decisión |
+|---|---|---|---|
+| [mikikg/AndroidJgltfViewer](https://github.com/mikikg/AndroidJgltfViewer) | MIT (`LICENSE` revisado) | Visor Android Java con OpenGL ES 3.0, glTF 2.0, animación, morphing, texturas y PBR; integración con GLSurfaceView | Alternativa válida, pero es un visor completo basado en jgltf y su propio renderer. Se mantiene cgltf MIT + renderer propio para evitar duplicar contexto, UI y pipeline de Fútbol Nova. Puede servir de referencia para contrastar cobertura glTF/PBR. |
+| [McNopper/OpenGL](https://github.com/McNopper/OpenGL) | MIT (`LICENSE` revisado) | Ejemplo de animación de nodos TRS y skinning esquelético glTF; incluye interpolación STEP/LINEAR/CUBICSPLINE | Referencia matemática para el evaluador. Los ejemplos de skinning destacados apuntan a OpenGL 4.6 y no se copian al runtime GLES 3.0. |
+| [Snehasis-Das/Skeletal_Animation_Engine](https://github.com/Snehasis-Das/Skeletal_Animation_Engine) | No se verificó archivo LICENSE independiente | Ejemplo didáctico C++ de skeleton, inverse-bind y GPU skinning | No reutilizar código hasta confirmar una licencia explícita. Solo comparar conceptos. |
+
+La especificación glTF 2.0 define canales de animación para transformaciones de nodos y morph weights, y recomienda que clips como Walk y Run sean acciones autocontenidas. La selección de clips del runtime se basa en esa separación; los detalles de mezcla entre clips aún deben desarrollarse. <https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html>
