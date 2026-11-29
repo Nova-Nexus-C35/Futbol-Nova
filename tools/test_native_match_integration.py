@@ -240,6 +240,15 @@ gltf_pipeline = (ROOT / "native-android/app/src/main/cpp/GltfAssetPipeline.h").r
 gltf_tests = (ROOT / "tools/test_gltf_asset_pipeline.cpp").read_text(encoding="utf-8")
 require("loadGltfCharacterMemory(" in gltf_pipeline and "GltfCharacterPrimitive" in gltf_pipeline,
         "glTF loader must extract skinned triangle geometry rather than only inspect metadata")
+require("makeSkinnedProgram()" in engine and "glDrawElements(GL_TRIANGLES" in engine and "GL_UNIFORM_BUFFER" in engine,
+        "imported skinned characters must be uploaded and drawn through the GLES 3.0 skinning path")
+require("nativeLoadPlayerModel" in activity and "players/nova_humanoid.glb" in activity,
+        "Android must load the optional GLB asset on the active OpenGL context")
+require("drawImportedPlayer(" in engine and "if(drawImportedPlayer(" in engine,
+        "match actors must prefer the imported humanoid renderer when a valid model is available")
+require("fallback" in (ROOT / "native-android/app/src/main/assets/players/README.md").read_text(encoding="utf-8"),
+        "missing or invalid humanoid assets must retain the procedural fallback")
+
 require("cgltf_attribute_type_joints" in gltf_pipeline and "cgltf_attribute_type_weights" in gltf_pipeline,
         "glTF loader must read standard joint and weight vertex attributes")
 require("evaluateGltfSkinMatrices(" in gltf_pipeline and "skinGltfPosition(" in gltf_pipeline,
