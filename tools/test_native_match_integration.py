@@ -192,8 +192,16 @@ require("playerMotion[(size_t)i]=paused?0.0f:std::clamp(speed/5.2f,0.0f,1.0f)" i
         "locomotion blend must follow actual rendered player displacement and stop while paused")
 require("drawPlayer(vp,players[(size_t)i],i<11,yaw,i,playerMotion[(size_t)i],playerAnimationPhase[(size_t)i])" in engine,
         "all 22 match actors must render with per-player motion and animation phase")
-require("const float legSwing=std::sin(gait)" in engine and "const float armSwing=std::sin(gait+3.14159f)" in engine,
-        "procedural gait must animate opposite legs and counter-swinging arms")
+require("futbolnova::evaluatePlayerPose(action,motion,gait,actionProgress,celebrating)" in engine and "const float armSwing=pose.armSwing" in engine,
+        "procedural gait must use the tested per-player pose policy")
+require("PlayerAnimationPolicy.h" in engine and "triggerPlayerAction(closest,takeShot?futbolnova::PlayerAction::Shot:futbolnova::PlayerAction::Pass" in engine,
+        "AI pass and shot events must trigger the corresponding player animation")
+require("triggerPlayerAction(controlledPlayer,shoot?futbolnova::PlayerAction::Shot:futbolnova::PlayerAction::Pass" in engine,
+        "controlled pass and shot events must trigger the corresponding player animation")
+require("PlayerAction::Dribble" in engine and "PlayerAction::KeeperDive" in engine,
+        "dribble and goalkeeper dives must trigger action-specific poses")
+require((ROOT / "tools/test_player_animation_policy.cpp").is_file(),
+        "locomotion and action poses must have a host C++ regression test")
 require("std::array<float,22> playerFacing" in engine and "PlayerMotionPolicy.h" in engine,
         "each footballer must retain an independent facing direction")
 require("playerFacing[(size_t)i]=futbolnova::facingYawFromVelocity(mx,mz,playerFacing[(size_t)i])" in engine,
