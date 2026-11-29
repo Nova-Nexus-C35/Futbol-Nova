@@ -270,3 +270,10 @@ Se añadió un scratch reutilizable para las poses esqueléticas, matrices mundi
 Se verificó el repositorio público [Kinemiq/free-game-animations](https://github.com/Kinemiq/free-game-animations): su `LICENSE` contiene CC0 1.0 Universal; el README declara un maniquí humanoide y 35 clips GLB/FBX en un rig común de 66 huesos. La lista incluye idle, walk, run, sprint, jump, fall, get-up y kick/punch-like actions; no incluye un conjunto completo de fútbol (pase, conducción, tackle, cabezazo y portero).
 
 **Decisión:** candidato apto como maniquí/rig base temporal y para locomoción, no como modelo final de futbolista. El renderer ya admite 128 huesos. No se ha importado el ZIP de Release ni se ha copiado ningún binario; antes de integrarlo se debe adquirir el GLB, comprobar el contenido real, validar los nombres de clips y registrar SHA-256/licencia dentro de assets. El pack no debe confundirse con las 460 animaciones adicionales, algunas de las cuales son CC-BY y requieren atribución.
+
+
+## Candidato de futbolista específico — Vinish.dev (29-11-2026)
+
+Se localizó un modelo humano de fútbol que encaja mejor que el maniquí genérico: [Footballer de Vinish.dev](https://vinish.dev/free-3d-models/athletes). La ficha publica 13,880 triángulos, 705 KB, altura 1.80 m, rig de 17 huesos y clips Idle/Walk/Run; está en GLB y CC BY 4.0. La atribución exigida por la ficha es: `"Footballer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0`.
+
+**Decisión:** primera opción para validar la ruta GLB con un futbolista real y sustituir el jugador procedural, siempre que el archivo descargado pase inspección de atributos, skin, materiales y clips. Aún no se ha añadido al repositorio: la página expone el visor y el botón de descarga, pero el binario no quedó disponible en el flujo de herramientas de esta sesión. No se ha inventado una URL directa ni se ha incorporado una imagen de vista previa como sustituto del modelo. La ruta opcional de assets queda lista para recibirlo.
