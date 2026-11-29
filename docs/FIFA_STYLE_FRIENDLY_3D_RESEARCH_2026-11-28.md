@@ -277,3 +277,10 @@ Se verificó el repositorio público [Kinemiq/free-game-animations](https://gith
 Se localizó un modelo humano de fútbol que encaja mejor que el maniquí genérico: [Footballer de Vinish.dev](https://vinish.dev/free-3d-models/athletes). La ficha publica 13,880 triángulos, 705 KB, altura 1.80 m, rig de 17 huesos y clips Idle/Walk/Run; está en GLB y CC BY 4.0. La atribución exigida por la ficha es: `"Footballer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0`.
 
 **Decisión:** primera opción para validar la ruta GLB con un futbolista real y sustituir el jugador procedural, siempre que el archivo descargado pase inspección de atributos, skin, materiales y clips. Aún no se ha añadido al repositorio: la página expone el visor y el botón de descarga, pero el binario no quedó disponible en el flujo de herramientas de esta sesión. No se ha inventado una URL directa ni se ha incorporado una imagen de vista previa como sustituto del modelo. La ruta opcional de assets queda lista para recibirlo.
+
+
+## CI verde del renderer GLES y skinning reutilizable — 29-11-2026
+
+Run #399 (`46297054985`) terminó **success** en todas las etapas: pruebas host C++, validación estática, Java unit tests, build APK Android debug ARM64, verificación de la biblioteca nativa y subida del artefacto. Esta revisión incluye el UBO de 128 huesos, renderer GLB opcional y scratch reutilizable por frame.
+
+Después se añadió la conservación del campo `asset.copyright` y `asset.generator` de glTF para no perder la atribución del modelo. Run #406 (`46297278655`) está validando esa última mejora; las pruebas C++ host ya pasaron y el build Android está en curso.
