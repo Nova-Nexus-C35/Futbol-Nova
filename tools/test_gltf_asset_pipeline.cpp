@@ -14,7 +14,7 @@ int main(){
  expect(futbolnova::inspectGltfMemory(valid,sizeof(valid)-1,info,error),"valid glTF 2.0 JSON must parse and validate");
 
  expect(info.nodeCount==1&&info.meshCount==0,"parser must report scene node counts accurately");
- const std::string glbJson="{\\"asset\\":{\\"version\\":\\"2.0\\"},\\"scene\\":0,\\"scenes\\":[{\\"nodes\\":[0]}],\\"nodes\\":[{\\"name\\":\\"GLBRoot\\"}]}";
+ const std::string glbJson=R"GLB({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"GLBRoot"}]})GLB";
  std::string paddedJson=glbJson;while(paddedJson.size()%4)paddedJson.push_back(' ');
  std::vector<uint8_t> glb(20+paddedJson.size(),0);
  auto writeU32=[&](size_t offset,uint32_t value){for(int byte=0;byte<4;byte++)glb[offset+(size_t)byte]=(uint8_t)((value>>(byte*8))&0xff);};
