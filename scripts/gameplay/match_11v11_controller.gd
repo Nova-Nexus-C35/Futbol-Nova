@@ -18,6 +18,8 @@ signal match_finished(phase: String)
 const REALISM_MODULE = preload("res://scripts/modules/realism_module.gd")
 const MATCH_CLOCK_STATE = preload("res://scripts/gameplay/match_clock_state_machine.gd")
 const BALL_FLIGHT_MODEL = preload("res://scripts/ball_flight_model.gd")
+const FOOTBALLER_VISUAL = preload("res://scripts/gameplay/procedural_footballer_visual.gd")
+const NOVA_ANIMATION_DRIVER = preload("res://modules/nova_3d_animation/nova_3d_animation.gd")
 
 const FIELD_HALF_WIDTH := 34.0
 const FIELD_HALF_LENGTH := 52.5
@@ -577,29 +579,13 @@ func _create_ai_actor(player_data: Dictionary) -> void:
 	var pace := clampf(float(attributes.get("spd", 60)), 0.0, 100.0)
 	var actor_speed := 4.2 if str(player_data.role) == "GK" else clampf(4.0 + pace * 0.015, 4.0, 5.8)
 	var kit_color: Color = _team_colors.home if is_home else _team_colors.away
-	var body := MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = PLAYER_RADIUS
-	body_mesh.height = PLAYER_HEIGHT
-	body.mesh = body_mesh
-	body.position.y = PLAYER_HEIGHT * 0.5
-	body.material_override = _make_material(kit_color)
-	actor.add_child(body)
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.15
-	head_mesh.height = 0.30
-	head.mesh = head_mesh
-	head.position.y = PLAYER_HEIGHT + 0.12
-	head.material_override = _make_material(Color("#805039"))
-	actor.add_child(head)
-	var shorts := MeshInstance3D.new()
-	var shorts_mesh := BoxMesh.new()
-	shorts_mesh.size = Vector3(0.43, 0.22, 0.29)
-	shorts.mesh = shorts_mesh
-	shorts.position.y = 0.48
-	shorts.material_override = _make_material(Color("#18202B") if is_home else Color("#253A68"))
-	actor.add_child(shorts)
+	var visual = FOOTBALLER_VISUAL.new()
+	visual.name = "ProceduralFootballerVisual"
+	visual.set_team_colors(kit_color, Color("#18202B") if is_home else Color("#253A68"))
+	actor.add_child(visual)
+	var animation_driver = NOVA_ANIMATION_DRIVER.new()
+	animation_driver.name = "NOVAAnimationState"
+	actor.add_child(animation_driver)
 	add_child(actor)
 	# The goalkeeper uses an animatable physics body because its tactical actor
 	# moves every physics tick. This keeps collision motion synchronized instead
@@ -623,6 +609,8 @@ func _create_ai_actor(player_data: Dictionary) -> void:
 		actor.add_child(goalkeeper_body)
 	_actors.append({
 		"node": actor,
+		"visual": visual,
+		"animation_driver": animation_driver,
 		"player_id": str(player_data.player_id),
 		"team_id": str(player_data.team_id),
 		"home_team": is_home,
@@ -669,6 +657,22 @@ func _update_actors(delta: float, make_decision: bool) -> void:
 		var direction := horizontal_target - current
 		if direction.length_squared() > 0.02:
 			actor.rotation.y = atan2(-direction.x, -direction.z)
+		var actual_speed := current.distance_to(next_position) / maxf(delta, 0.0001)
+		var maximum_speed := float(actor_data.get("speed", 4.0)) * fatigue_multiplier
+		var visual: Node = actor_data.get("visual")
+		if is_instance_valid(visual) and visual.has_method("set_motion"):
+			visual.set_motion(actual_speed, maximum_speed)
+		var animation_driver: Node = actor_data.get("animation_driver")
+		if is_instance_valid(animation_driver):
+			var speed_ratio := actual_speed / maxf(maximum_speed, 0.001)
+			var animation_state := "idle"
+			if speed_ratio >= 0.82:
+				animation_state = "sprint"
+			elif speed_ratio >= 0.48:
+				animation_state = "run"
+			elif speed_ratio >= 0.08:
+				animation_state = "walk"
+			animation_driver.play_state(animation_state)
 		_actors[index] = actor_data
 
 func _calculate_separation(actor_index: int) -> Vector3:

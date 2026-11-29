@@ -171,6 +171,12 @@ jobs:
       - name: Core test — procedural stadium catalog and geometry
         run: timeout --signal=TERM --kill-after=15s 120s godot --headless --path . --script res://tests/test_stadium_builder.gd
 
+      - name: Core test — NOVA 3D animation state transitions
+        run: timeout --signal=TERM --kill-after=15s 60s godot --headless --path . --script res://tests/test_nova_3d_animation.gd
+
+      - name: Core test — procedural footballer locomotion
+        run: timeout --signal=TERM --kill-after=15s 60s godot --headless --path . --script res://tests/test_procedural_footballer_animation.gd
+
       - name: Core test — Máximo Padilla player profile
         run: timeout --signal=TERM --kill-after=15s 180s godot --headless --path . --script res://tests/test_maximo_padilla_profile.gd
 
