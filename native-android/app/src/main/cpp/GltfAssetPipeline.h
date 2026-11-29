@@ -51,7 +51,7 @@ struct GltfCharacterJoint {
     std::array<float,16> inverseBind{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};
 };
 enum class GltfTrackPath { Translation,Rotation,Scale };
-enum class GltfInterpolation { Step,Linear };
+enum class GltfInterpolation { Step,Linear,CubicSpline };
 struct GltfAnimationTrack { int joint=-1; GltfTrackPath path=GltfTrackPath::Translation; GltfInterpolation interpolation=GltfInterpolation::Linear; size_t components=3; std::vector<float> times,values; };
 struct GltfAnimationClip { std::string name; float duration=0; std::vector<GltfAnimationTrack> tracks; };
 struct GltfCharacterAsset {
@@ -159,11 +159,11 @@ inline bool loadGltfCharacterMemory(const void* bytes,size_t byteCount,GltfChara
             else if(channel.target_path==cgltf_animation_path_type_rotation){path=GltfTrackPath::Rotation;components=4;}
             else if(channel.target_path==cgltf_animation_path_type_scale){path=GltfTrackPath::Scale;components=3;}
             else continue;
-            if(channel.sampler->interpolation==cgltf_interpolation_type_cubic_spline)return fail("cubic_spline_animation_not_supported_yet");
+            
             GltfAnimationTrack track;track.joint=joint;track.path=path;track.components=components;
-            track.interpolation=channel.sampler->interpolation==cgltf_interpolation_type_step?GltfInterpolation::Step:GltfInterpolation::Linear;
+            track.interpolation=channel.sampler->interpolation==cgltf_interpolation_type_step?GltfInterpolation::Step:(channel.sampler->interpolation==cgltf_interpolation_type_cubic_spline?GltfInterpolation::CubicSpline:GltfInterpolation::Linear);
             if(!unpackFloats(channel.sampler->input,track.times)||!unpackFloats(channel.sampler->output,track.values))return fail("animation_accessor_unpack_failed");
-            if(track.times.empty()||track.values.size()!=track.times.size()*components)return fail("animation_keyframe_size_mismatch");
+            if(track.times.empty()||track.values.size()!=track.times.size()*components*(track.interpolation==GltfInterpolation::CubicSpline?3:1))return fail("animation_keyframe_size_mismatch");
             for(float t:track.times){if(!std::isfinite(t)||t<0)return fail("animation_time_invalid");clip.duration=std::max(clip.duration,t);}
             clip.tracks.push_back(std::move(track));
         }
@@ -240,42 +240,47 @@ inline bool evaluateGltfSkinMatrices(const GltfCharacterAsset& asset,size_t clip
 }
 
 inline bool sampleGltfTrack(const GltfAnimationTrack& track,float time,float* output,size_t outputCount){
-    if(!output||outputCount<track.components||track.times.empty()||track.values.size()!=track.times.size()*track.components)return false;
+    if(!output||outputCount<track.components||track.times.empty())return false;
     const size_t n=track.times.size(),c=track.components;
-    if(n==1||time<=track.times.front()){std::copy(track.values.begin(),track.values.begin()+c,output);return true;}
-    if(time>=track.times.back()){std::copy(track.values.end()-c,track.values.end(),output);return true;}
+    const size_t stride=c*(track.interpolation==GltfInterpolation::CubicSpline?3:1);
+    if(track.values.size()!=n*stride)return false;
+    auto keyValue=[&](size_t key)->const float*{return track.values.data()+key*stride+(track.interpolation==GltfInterpolation::CubicSpline?c:0);};
+    if(n==1||time<=track.times.front()){std::copy(keyValue(0),keyValue(0)+c,output);return true;}
+    if(time>=track.times.back()){std::copy(keyValue(n-1),keyValue(n-1)+c,output);return true;}
     size_t hi=1;while(hi<n&&track.times[hi]<time)hi++;
     const size_t lo=hi-1;const float span=track.times[hi]-track.times[lo],t=span>0?(time-track.times[lo])/span:0;
-    const float blend=track.interpolation==GltfInterpolation::Step?0.0f:t;
-    for(size_t k=0;k<c;k++)output[k]=track.values[lo*c+k]+(track.values[hi*c+k]-track.values[lo*c+k])*blend;
-    if(track.path==GltfTrackPath::Rotation){float length=std::sqrt(output[0]*output[0]+output[1]*output[1]+output[2]*output[2]+output[3]*output[3]);if(length>0.00001f)for(size_t k=0;k<4;k++)output[k]/=length;else{output[0]=output[1]=output[2]=0;output[3]=1;}}
+    if(track.interpolation==GltfInterpolation::Step)std::copy(keyValue(lo),keyValue(lo)+c,output);
+    else if(track.interpolation==GltfInterpolation::CubicSpline){
+        const float t2=t*t,t3=t2*t;
+        const float h00=2*t3-3*t2+1,h10=t3-2*t2+t,h01=-2*t3+3*t2,h11=t3-t2;
+        const float* p0=keyValue(lo);const float* m0=track.values.data()+lo*stride+2*c;
+        const float* m1=track.values.data()+hi*stride;const float* p1=keyValue(hi);
+        for(size_t k=0;k<c;k++)output[k]=h00*p0[k]+h10*span*m0[k]+h01*p1[k]+h11*span*m1[k];
+    }else{
+        const float* left=keyValue(lo);const float* right=keyValue(hi);
+        if(track.path==GltfTrackPath::Rotation){
+            float dot=0;for(size_t k=0;k<4;k++)dot+=left[k]*right[k];
+            const float sign=dot<0?-1.0f:1.0f;
+            for(size_t k=0;k<c;k++)output[k]=left[k]+(right[k]*sign-left[k])*t;
+        }else for(size_t k=0;k<c;k++)output[k]=left[k]+(right[k]-left[k])*t;
+    }
+    if(track.path==GltfTrackPath::Rotation){
+        float length=std::sqrt(output[0]*output[0]+output[1]*output[1]+output[2]*output[2]+output[3]*output[3]);
+        if(length>0.00001f)for(size_t k=0;k<4;k++)output[k]/=length;
+        else{output[0]=output[1]=output[2]=0;output[3]=1;}
+    }
     return true;
 }
-
-inline bool inspectGltfMemory(const void* bytes,size_t byteCount,GltfAssetInfo& info,std::string& error){
-    info=GltfAssetInfo{};
-    error.clear();
-    if(bytes==nullptr||byteCount==0){error="empty_asset";return false;}
-    cgltf_options options{};
-    cgltf_data* data=nullptr;
-    cgltf_result result=cgltf_parse(&options,bytes,byteCount,&data);
-    if(result!=cgltf_result_success){
-        error=std::string("parse:")+gltfResultName(result);
-        if(data)cgltf_free(data);
-        return false;
+inline std::array<float,3> skinGltfPosition(const GltfCharacterVertex& vertex,const std::vector<std::array<float,16>>& matrices){
+    std::array<float,3> result{{0,0,0}};
+    for(size_t influence=0;influence<4;influence++){
+        const float weight=vertex.weights[influence];const size_t joint=vertex.joints[influence];
+        if(weight<=0||joint>=matrices.size())continue;
+        const auto& m=matrices[joint];const auto& p=vertex.position;
+        result[0]+=weight*(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12]);
+        result[1]+=weight*(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13]);
+        result[2]+=weight*(m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]);
     }
-    result=cgltf_validate(data);
-    if(result!=cgltf_result_success){
-        error=std::string("validate:")+gltfResultName(result);
-        cgltf_free(data);
-        return false;
-    }
-    info.nodeCount=data->nodes_count;
-    info.meshCount=data->meshes_count;
-    info.skinCount=data->skins_count;
-    info.animationCount=data->animations_count;
-    info.materialCount=data->materials_count;
-    cgltf_free(data);
-    return true;
+    return result;
 }
 }
