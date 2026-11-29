@@ -88,6 +88,9 @@ const char* FS="#version 300 es\nprecision mediump float; uniform vec4 uColor; o
 const char* IVS="#version 300 es\nlayout(location=0) in vec3 aPos;layout(location=1) in mat4 iModel;layout(location=5) in vec4 iColor;uniform mat4 uVP;out vec4 vColor;void main(){gl_Position=uVP*iModel*vec4(aPos,1.0);vColor=iColor;}";
 const char* IFS="#version 300 es\nprecision mediump float;in vec4 vColor;out vec4 frag;void main(){frag=vColor;}";
 
+const char* SKIN_VS="#version 300 es\nprecision highp float;precision highp int;layout(location=0) in vec3 aPos;layout(location=1) in uvec4 aJoints;layout(location=2) in vec4 aWeights;layout(std140) uniform Bones{mat4 uBones[64];};uniform mat4 uMVP;void main(){mat4 skin=uBones[aJoints.x]*aWeights.x+uBones[aJoints.y]*aWeights.y+uBones[aJoints.z]*aWeights.z+uBones[aJoints.w]*aWeights.w;gl_Position=uMVP*skin*vec4(aPos,1.0);}";
+const char* SKIN_FS="#version 300 es\nprecision mediump float;uniform vec4 uColor;out vec4 frag;void main(){frag=uColor;}";
+
 std::array<float,16> identity(){return {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};}
 std::array<float,16> mul(const std::array<float,16>&a,const std::array<float,16>&b){
  std::array<float,16> r{}; for(int c=0;c<4;c++)for(int row=0;row<4;row++)for(int k=0;k<4;k++)r[c*4+row]+=a[k*4+row]*b[c*4+k]; return r;
