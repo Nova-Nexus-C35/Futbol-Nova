@@ -18,6 +18,9 @@ import android.view.ViewGroup;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.IOException;
 
 public final class MainActivity extends Activity {
     static { System.loadLibrary("futbolnova"); }
@@ -53,6 +56,7 @@ public final class MainActivity extends Activity {
     private static native int nativeGetRestartType();
     private static native void nativeSetStadiumTheme(int seatingColor,int accentColor,int roofColor,int secondaryAccentColor);
     private static native void nativeSetTeamKit(int team,int shirtColor,int trimColor,int shortsColor,int sockColor,int goalkeeperColor);
+    private static native boolean nativeLoadPlayerModel(byte[] modelData);
     static native void nativeSetPlayerProfile(int slot,float heightCm,int overall,float pace,float dribbling,float defending,float goalkeeperDiving,float goalkeeperHandling,float goalkeeperKicking,float goalkeeperReflexes,float goalkeeperSpeed,float goalkeeperPositioning);
 
     @Override public void onCreate(Bundle state) {
@@ -328,6 +332,22 @@ public final class MainActivity extends Activity {
         if(saved)currentMatchSaved=true;
         else toast("No se pudo guardar el resultado en el historial local.");
     }
+    private byte[] loadBundledPlayerModel() {
+        try (InputStream input=getAssets().open("players/nova_humanoid.glb");
+             ByteArrayOutputStream output=new ByteArrayOutputStream()) {
+            byte[] buffer=new byte[8192];
+            int count,total=0;
+            while((count=input.read(buffer))!=-1) {
+                total+=count;
+                if(total>40*1024*1024) return null;
+                output.write(buffer,0,count);
+            }
+            return output.toByteArray();
+        } catch(IOException missingOptionalModel) {
+            return null;
+        }
+    }
+
     private void showFullTimeDialog(){
         saveFinalMatchResult();
         new AlertDialog.Builder(this).setTitle("FINAL DEL PARTIDO")
@@ -351,6 +371,9 @@ public final class MainActivity extends Activity {
             setRenderer(new Renderer(){
                 @Override public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,javax.microedition.khronos.egl.EGLConfig cfg){
                     nativeInit();
+                    byte[] playerModel=loadBundledPlayerModel();
+                    if(playerModel!=null&&!nativeLoadPlayerModel(playerModel))
+                        android.util.Log.w("FutbolNova","No se pudo cargar el modelo humano; se conserva el jugador procedural.");
                     if(homeTeam!=null)nativeSetStadiumTheme(homeTeam.stadiumSeatingColor,homeTeam.stadiumAccentColor,homeTeam.stadiumRoofColor,homeTeam.stadiumSecondaryAccentColor);
                     if(homeTeam!=null)nativeSetTeamKit(0,homeTeam.kitShirtColor,homeTeam.kitAccentColor,homeTeam.kitShortsColor,homeTeam.kitSockColor,homeTeam.kitGoalkeeperColor);
                     if(awayTeam!=null)nativeSetTeamKit(1,awayTeam.kitShirtColor,awayTeam.kitAccentColor,awayTeam.kitShortsColor,awayTeam.kitSockColor,awayTeam.kitGoalkeeperColor);
