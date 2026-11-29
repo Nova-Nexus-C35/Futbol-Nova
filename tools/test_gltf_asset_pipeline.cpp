@@ -33,6 +33,14 @@ int main(){
  std::vector<std::array<float,16>> skinMatrices;
  expect(futbolnova::evaluateGltfSkinMatrices(character,0,.5f,skinMatrices),"hierarchical skin matrices must evaluate");
  expect(skinMatrices.size()==1&&near(skinMatrices[0][13],.5f),"animated joint matrix must include sampled translation");
+ const auto skinnedPosition=futbolnova::skinGltfPosition(character.primitives[0].vertices[0],skinMatrices);
+ expect(near(skinnedPosition[1],.5f),"CPU skinning fallback must deform vertex positions using joint weights");
+ futbolnova::GltfAnimationTrack cubic;
+ cubic.joint=0;cubic.path=futbolnova::GltfTrackPath::Translation;cubic.interpolation=futbolnova::GltfInterpolation::CubicSpline;cubic.components=3;
+ cubic.times={0.0f,1.0f};cubic.values={0,0,0, 0,0,0, 0,1,0, 0,0,0, 0,1,0, 0,0,0};
+ float cubicPose[4]{};
+ expect(futbolnova::sampleGltfTrack(cubic,.5f,cubicPose,4),"cubic spline animation must be sampled");
+ expect(near(cubicPose[1],.5f),"cubic spline Hermite interpolation must produce the expected midpoint");
 
  std::cout<<"PASS: glTF parse, skinned mesh, joints, weights, animation sampling and skin matrices.\n";
 }
