@@ -40,6 +40,8 @@ std::vector<SkinnedGpuPrimitive> importedPlayerMeshes;
 GLuint skinnedProgram=0,skinnedBoneUbo=0;
 GLint skinnedMvpLoc=-1,skinnedColorLoc=-1;
 bool importedPlayerGpuReady=false;
+futbolnova::GltfSkinPoseScratch importedPlayerPoseScratch;
+std::array<float,16*128> importedBoneUniformData{};
 int screenW=1,screenH=1; bool paused=false;
 float stickX=0,stickY=0; bool shoot=false,pass=false,skill=false,pressure=false; int joystickPointer=-1,pressurePointer=-1;
 float ballX=0,ballZ=.72f,ballY=.22f,ballVX=0,ballVY=0,ballVZ=0,ballReleaseTimer=0.0f;
@@ -218,13 +220,11 @@ bool drawImportedPlayer(const std::array<float,16>& vp,V3 p,bool home,float yaw,
    animationTime=std::clamp(1.0f-playerActionTimer[(size_t)slot]/playerActionDuration[(size_t)slot],0.0f,1.0f)*clip.duration;
   else animationTime=std::fmod(std::max(0.0f,(float)matchTime),clip.duration);
  }
- std::vector<std::array<float,16>> matrices;
- if(!futbolnova::evaluateGltfSkinMatrices(importedPlayer,(size_t)clipIndex,animationTime,matrices)||matrices.size()>128)return false;
- std::array<float,16*128> boneData{};
+ if(!futbolnova::evaluateGltfSkinMatrices(importedPlayer,(size_t)clipIndex,animationTime,importedPlayerPoseScratch)||importedPlayerPoseScratch.matrices.size()>128)return false;
  for(size_t i=0;i<128;i++){
   auto identityBone=identity();
-  const auto& source=i<matrices.size()?matrices[i]:identityBone;
-  std::copy(source.begin(),source.end(),boneData.begin()+i*16);
+  const auto& source=i<importedPlayerPoseScratch.matrices.size()?importedPlayerPoseScratch.matrices[i]:identityBone;
+  std::copy(source.begin(),source.end(),importedBoneUniformData.begin()+i*16);
  }
  glUseProgram(skinnedProgram);
  auto playerModel=model(p.x,p.y,p.z,1.0f,1.0f,1.0f,yaw);
@@ -233,7 +233,7 @@ bool drawImportedPlayer(const std::array<float,16>& vp,V3 p,bool home,float yaw,
  V3 kit=((slot%11)==0)?teamKitKeeper[home?0:1]:teamKitShirt[home?0:1];
  glUniform4f(skinnedColorLoc,kit.x,kit.y,kit.z,1.0f);
  glBindBuffer(GL_UNIFORM_BUFFER,skinnedBoneUbo);
- glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(boneData),boneData.data());
+ glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(importedBoneUniformData),importedBoneUniformData.data());
  glBindBufferBase(GL_UNIFORM_BUFFER,0,skinnedBoneUbo);
  for(const auto& primitive:importedPlayerMeshes){glBindVertexArray(primitive.vao);glDrawElements(GL_TRIANGLES,primitive.indexCount,GL_UNSIGNED_INT,nullptr);}
  glBindVertexArray(0);
