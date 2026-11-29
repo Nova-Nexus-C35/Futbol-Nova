@@ -221,7 +221,7 @@ El evaluador calcula transformaciones jerárquicas y matrices finales de skin, c
 
 La importación ahora está conectada al partido, no solo al parser:
 
-- El renderer crea un programa GLES 3.0 de skinning con atributos POSITION, JOINTS_0 y WEIGHTS_0 y un Uniform Buffer Object con hasta 64 matrices de hueso.
+- El renderer crea un programa GLES 3.0 de skinning con atributos POSITION, JOINTS_0 y WEIGHTS_0 y un Uniform Buffer Object con hasta 128 matrices de hueso.
 - Las mallas e índices del GLB se cargan a VAO/VBO/EBO en el hilo/contexto OpenGL.
 - Para cada futbolista, se elige un clip por nombre y estado (idle, walk/run/sprint, pass, shot, dribble, tackle, dive/save, celebration); si no existe coincidencia se usa el primer clip.
 - Se evalúan las matrices por jugador y se actualiza el UBO antes de dibujar cada primitive.
