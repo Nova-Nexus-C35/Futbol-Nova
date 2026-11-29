@@ -81,6 +81,7 @@ struct GltfCharacterAsset {
     std::vector<GltfCharacterPrimitive> primitives;
     std::vector<GltfCharacterJoint> joints;
     std::vector<GltfAnimationClip> animations;
+    std::string copyright,generator;
     bool valid=false;
     std::array<float,16> meshNodeWorld{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};
     size_t vertexCount()const{size_t n=0;for(const auto&p:primitives)n+=p.vertices.size();return n;}
@@ -110,6 +111,8 @@ inline bool loadGltfCharacterMemory(const void* bytes,size_t byteCount,GltfChara
     if(result!=cgltf_result_success)return fail(std::string("validate:")+gltfResultName(result));
     result=cgltf_load_buffers(&options,data,nullptr);
     if(result!=cgltf_result_success)return fail(std::string("buffers:")+gltfResultName(result));
+    if(data->asset.copyright)out.copyright=data->asset.copyright;
+    if(data->asset.generator)out.generator=data->asset.generator;
     if(data->skins_count==0||data->animations_count==0)return fail("character_requires_skin_and_animation");
     if(data->skins_count>1)return fail("multiple_skins_not_supported_yet");
     const cgltf_skin& skin=data->skins[0];
