@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <utility>
@@ -49,6 +50,7 @@ struct GltfCharacterJoint {
     std::array<float,3> translation{{0,0,0}},scale{{1,1,1}};
     std::array<float,4> rotation{{0,0,0,1}};
     std::array<float,16> inverseBind{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};
+    std::array<float,16> parentWorld{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};
 };
 enum class GltfTrackPath { Translation,Rotation,Scale };
 enum class GltfInterpolation { Step,Linear,CubicSpline };
@@ -101,6 +103,7 @@ inline bool loadGltfCharacterMemory(const void* bytes,size_t byteCount,GltfChara
         const cgltf_node* node=skin.joints[i];auto& joint=out.joints[i];
         joint.name=node->name?node->name:("joint_"+std::to_string(i));
         joint.parent=gltfJointIndex(data,node->parent);
+        if(node->parent&&joint.parent<0)cgltf_node_transform_world(node->parent,joint.parentWorld.data());
         if(node->has_translation)std::copy(node->translation,node->translation+3,joint.translation.begin());
         if(node->has_rotation)std::copy(node->rotation,node->rotation+4,joint.rotation.begin());
         if(node->has_scale)std::copy(node->scale,node->scale+3,joint.scale.begin());
@@ -228,7 +231,7 @@ inline bool evaluateGltfSkinMatrices(const GltfCharacterAsset& asset,size_t clip
         if(parent>=0){
             if((size_t)parent>=asset.joints.size()||!self(self,(size_t)parent))return false;
             world[index]=gltfMultiply4x4(world[(size_t)parent],local);
-        }else world[index]=local;
+        }else world[index]=gltfMultiply4x4(asset.joints[index].parentWorld,local);
         state[index]=2;return true;
     };
     for(size_t i=0;i<asset.joints.size();i++)if(!visit(visit,i))return false;
