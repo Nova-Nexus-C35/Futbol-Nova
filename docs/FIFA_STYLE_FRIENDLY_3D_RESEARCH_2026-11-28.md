@@ -258,3 +258,8 @@ La especificación glTF 2.0 define canales de animación para transformaciones d
 - La primera compilación Android llegó a mergeDebugAssets y detectó un nombre duplicado: `players/README.md` ya existía desde `data/players/README.md`. Se renombró el documento de modelo a `players/NOVA_HUMANOID_MODEL_GUIDE.md`, conservando su contenido, y se actualizó la prueba estática.
 - Run #372 pasó C++ host, validación de datos, integración estática y JUnit; falló al combinar assets por ese nombre duplicado.
 - Run #378 pasó todas las pruebas C++ host, incluida la fixture GLB binaria; al momento de esta nota continuaba con la instalación del SDK. El run todavía corresponde al commit anterior al renombrado y no valida el APK corregido.
+
+
+## Optimización de skinning por frame — 29-11-2026
+
+Se añadió un scratch reutilizable para las poses esqueléticas, matrices mundiales y estados de visita. Los 22 futbolistas ya no crean cada uno los mismos vectores temporales en cada frame; el renderer reutiliza el almacenamiento de matrices y el bloque uniforme de huesos. También se preservan nodos de articulación que estén definidos mediante matriz local en vez de TRS, siempre que no reciban canales animados incompatibles.
