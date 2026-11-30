@@ -300,3 +300,13 @@ Esta APK contiene el renderer GLES de GLB opcional, pero no un modelo humano imp
 
 ## Continuidad 30-11-2026
 Se inicia implementación y pruebas de fuera de juego con tiro libre indirecto como siguiente regla determinista. La descarga de APK ARM64 del run #412 pasó todas las etapas; queda pendiente probarla en dispositivo.
+
+
+## Fuera de juego y tiro libre indirecto — 30-11-2026
+
+- Se incorporó `isOffsideAtPass`: evalúa al receptor en la mitad rival, por delante del balón y por delante del segundo último adversario en el instante del pase.
+- Se aplica a pases elegidos por la IA y al pase del usuario. La detección respeta la orientación de ataque de cada mitad.
+- La infracción concede un tiro libre indirecto al rival y el HUD identifica el reinicio.
+- Se registra el ejecutor del tiro libre indirecto y no se permite validar un gol directo: si entra directamente en portería rival se concede saque de meta; si entra en propia portería se concede córner al rival.
+- Se añadieron pruebas C++ host para fuera de juego en ambas orientaciones, posiciones legales, balón más adelantado, fuera de la mitad rival y consecuencias de gol directo.
+- Pendiente: ejecutar CI completa de esta revisión y probar los reinicios en un dispositivo Android. No equivale a una implementación completa de todas las leyes (VAR, árbitro visual, faltas, tarjetas, penaltis y sustituciones siguen pendientes).
