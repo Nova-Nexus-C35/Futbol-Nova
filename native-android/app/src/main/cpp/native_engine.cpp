@@ -194,16 +194,24 @@ bool uploadImportedPlayerGpu(){
 int selectPlayerAnimation(int action,float motion,bool celebrating){
  if(importedPlayer.animations.empty())return -1;
  std::vector<std::string> preferred;
- if(celebrating)preferred={"celebrat","victory"};
+ if(celebrating)preferred={"celebrat","victory","clapping","clap"};
  else if(action==(int)futbolnova::PlayerAction::Shot)preferred={"shot","shoot","kick"};
  else if(action==(int)futbolnova::PlayerAction::Pass)preferred={"pass"};
  else if(action==(int)futbolnova::PlayerAction::Dribble)preferred={"dribble","run"};
- else if(action==(int)futbolnova::PlayerAction::Tackle)preferred={"tackle","slide"};
- else if(action==(int)futbolnova::PlayerAction::KeeperDive)preferred={"dive","save","fall"};
+ else if(action==(int)futbolnova::PlayerAction::Tackle)preferred={"tackle","slide","fall","jump"};
+ else if(action==(int)futbolnova::PlayerAction::KeeperDive)preferred={"dive","save","fall","jump"};
  else if(motion>.72f)preferred={"sprint","run"};
  else if(motion>.06f)preferred={"run","walk","jog"};
  else preferred={"idle","stand"};
  for(const auto& key:preferred)for(size_t i=0;i<importedPlayer.animations.size();i++){
+  std::string name=importedPlayer.animations[i].name;
+  std::transform(name.begin(),name.end(),name.begin(),[](unsigned char ch){return (char)std::tolower(ch);});
+  if(name.find(key)!=std::string::npos)return (int)i;
+ }
+ // A generic action clip must not fall back to the first asset clip (often a
+ // celebration). Prefer locomotion or idle when the asset has no kick/pass clip.
+ const char* fallbackKeys[]={"idle","stand","walk","run"};
+ for(const char* key:fallbackKeys)for(size_t i=0;i<importedPlayer.animations.size();i++){
   std::string name=importedPlayer.animations[i].name;
   std::transform(name.begin(),name.end(),name.begin(),[](unsigned char ch){return (char)std::tolower(ch);});
   if(name.find(key)!=std::string::npos)return (int)i;
