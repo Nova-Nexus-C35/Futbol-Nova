@@ -296,3 +296,7 @@ Run #406 (`46297278655`) terminó **success** en todas las etapas, incluida comp
 - Contenido: `lib/arm64-v8a/libfutbolnova.so` presente; prueba ZIP/APK sin errores.
 
 Esta APK contiene el renderer GLES de GLB opcional, pero no un modelo humano importado: como aún no se incorporó `players/nova_humanoid.glb`, la ejecución continúa con el jugador procedural. Tampoco se ha probado visualmente en un teléfono físico.
+
+
+## Continuidad 30-11-2026
+Se inicia implementación y pruebas de fuera de juego con tiro libre indirecto como siguiente regla determinista. La descarga de APK ARM64 del run #412 pasó todas las etapas; queda pendiente probarla en dispositivo.
