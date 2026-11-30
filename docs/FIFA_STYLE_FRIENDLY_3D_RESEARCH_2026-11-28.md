@@ -329,3 +329,15 @@ Se inicia implementación y pruebas de fuera de juego con tiro libre indirecto c
 - Clips deportivos ausentes (pase/tiro/entrada) usan ahora Idle/Walk/Run como fallback en vez de reproducir por error el primer clip del modelo.
 
 **Pendiente de verificación:** CI Android de esta revisión, instalación y prueba visual en un teléfono ARM64. También faltan texturas PBR, animaciones específicas de fútbol, faltas/tarjetas/penaltis, árbitro visual, sustituciones y validación de un amistoso completo en dispositivo.
+
+
+## CI final de esta iteración y APK con modelo humano — 30-11-2026
+
+- Run #470: `46329130609`, commit `436a88ce38bb5772857c6007fae3c052430a5148` — **success**.
+- Pasaron todos los pasos: pruebas C++ de reinicios/fuera de juego/estadísticas/animación/reloj, prueba del parser glTF con el modelo humano real, validación de datos, integración estática, JUnit, build Android debug, verificación de APK y biblioteca ARM64, y publicación del artefacto.
+- Artefacto: `futbol-nova-native-android-arm64`, ID `15337226965`, 3,816,386 bytes, expira 2026-12-14.
+- APK extraída y verificada: 4,543,360 bytes; SHA-256 `92db8a948e9560987949d0ab9871fd1a10166f2a9ea4cbb517aa638042275b44`.
+- La APK contiene `assets/players/nova_humanoid.glb` (498,212 bytes) y `lib/arm64-v8a/libfutbolnova.so` (941,936 bytes).
+- La resolución de JUnit quedó estabilizada con un espejo Maven Central alojado por Google, manteniendo Maven Central como respaldo.
+
+**No significa que el juego esté terminado:** falta la prueba física de instalación y un amistoso completo en Android. También siguen pendientes texturas PBR, animaciones futbolísticas específicas, tackles/faltas/tarjetas/penaltis completos, árbitro visual, sustituciones, porteros avanzados y pulido de rendimiento/controles.
