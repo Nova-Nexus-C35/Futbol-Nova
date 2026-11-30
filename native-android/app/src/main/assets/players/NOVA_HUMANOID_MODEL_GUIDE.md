@@ -11,7 +11,7 @@ Debe ser un archivo glTF 2.0/GLB con:
 - Clips de animación con canales translation, rotation o scale.
 - Buffers embebidos en GLB o data URIs.
 
-Los nombres de clips se usan para seleccionar acciones. Convenciones recomendadas: `Idle`, `Walk`, `Run`, `Sprint`, `Pass`, `Shot`, `Dribble`, `Tackle`, `Dive`, `Celebration`. Si no hay coincidencia se reproduce el primer clip disponible.
+Los nombres de clips se usan para seleccionar acciones. El modelo incluido trae 31 articulaciones y clips Idle, Walk, Run, Jump, Death y otras acciones genéricas. Convenciones recomendadas: `Idle`, `Walk`, `Run`, `Sprint`, `Pass`, `Shot`, `Dribble`, `Tackle`, `Dive`, `Celebration`. Si no hay coincidencia se reproduce el primer clip disponible.
 
 La importación se realiza al crear el contexto OpenGL. Si el archivo no existe o falla la validación, el partido conserva automáticamente el fallback procedural actual.
 
