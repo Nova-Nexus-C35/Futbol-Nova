@@ -262,7 +262,7 @@ public final class MainActivity extends Activity {
             int seconds=(int)nativeGetMatchSeconds();
             if(phase==2)seconds+=matchMinutes*60;
             int restart=nativeGetRestartType();
-            String restartLabel=restart==1?"SAQUE DE BANDA":restart==2?"CÓRNER":restart==3?"SAQUE DE META":"";
+            String restartLabel=restart==1?"SAQUE DE BANDA":restart==2?"CÓRNER":restart==3?"SAQUE DE META":restart==4?"FUERA DE JUEGO · TIRO LIBRE INDIRECTO":"";
             scoreboard.setText(homeTeam.name+"   "+nativeGetHomeScore()+" - "+nativeGetAwayScore()+"   "+awayTeam.name+" · "+homeTeam.stadiumName+
                 (restartLabel.isEmpty()?"":" · "+restartLabel)+"     "+String.format(Locale.getDefault(),"%02d:%02d",seconds/60,seconds%60));
             matchUiHandler.postDelayed(this,500);
