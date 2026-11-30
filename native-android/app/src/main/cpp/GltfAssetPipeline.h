@@ -58,6 +58,7 @@ struct GltfCharacterVertex {
     std::array<float,4> weights{{1,0,0,0}};
 };
 struct GltfCharacterPrimitive { std::vector<GltfCharacterVertex> vertices; std::vector<uint32_t> indices; int materialIndex=-1; };
+struct GltfCharacterMaterial { std::string name; std::array<float,4> baseColorFactor{{1,1,1,1}}; };
 struct GltfCharacterJoint {
     std::string name; int parent=-1;
     std::array<float,3> translation{{0,0,0}},scale{{1,1,1}};
@@ -79,6 +80,7 @@ struct GltfSkinPoseScratch {
 };
 struct GltfCharacterAsset {
     std::vector<GltfCharacterPrimitive> primitives;
+    std::vector<GltfCharacterMaterial> materials;
     std::vector<GltfCharacterJoint> joints;
     std::vector<GltfAnimationClip> animations;
     std::string copyright,generator;
@@ -113,6 +115,16 @@ inline bool loadGltfCharacterMemory(const void* bytes,size_t byteCount,GltfChara
     if(result!=cgltf_result_success)return fail(std::string("buffers:")+gltfResultName(result));
     if(data->asset.copyright)out.copyright=data->asset.copyright;
     if(data->asset.generator)out.generator=data->asset.generator;
+    out.materials.resize(data->materials_count);
+    for(cgltf_size mi=0;mi<data->materials_count;mi++){
+        const cgltf_material& source=data->materials[mi];
+        auto& material=out.materials[mi];
+        material.name=source.name?source.name:("material_"+std::to_string(mi));
+        if(source.has_pbr_metallic_roughness)
+            std::copy(source.pbr_metallic_roughness.base_color_factor,
+                      source.pbr_metallic_roughness.base_color_factor+4,
+                      material.baseColorFactor.begin());
+    }
     if(data->skins_count==0||data->animations_count==0)return fail("character_requires_skin_and_animation");
     if(data->skins_count>1)return fail("multiple_skins_not_supported_yet");
     const cgltf_skin& skin=data->skins[0];
