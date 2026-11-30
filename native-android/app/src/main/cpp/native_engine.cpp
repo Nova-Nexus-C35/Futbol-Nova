@@ -48,6 +48,7 @@ float ballX=0,ballZ=.72f,ballY=.22f,ballVX=0,ballVY=0,ballVZ=0,ballReleaseTimer=
 float playerX=0,playerZ=0.0f,playerYaw=3.1415926f,matchTime=0,matchSeconds=0; int homeScore=0,awayScore=0; int controlledPlayer=9; float halfDurationSeconds=180.0f; int matchPhase=0; bool homeDefendsNegative=true;
 int goalSequencePhase=0; bool goalScoringHome=true; float goalSequenceTimer=0.0f;
 int restartType=0,restartTeam=0,lastTouchTeam=0; float restartTimer=0.0f,restartX=0.0f,restartZ=0.0f;
+bool indirectFreeKickPending=false; int indirectFreeKickTeam=-1,indirectFreeKickKicker=-1;
 Mesh fieldMesh{},lineMesh{},sphereMesh{},torsoMesh{},shortsMesh{},standMesh{},roofMesh{},stadiumAccentMesh{},goalMesh{};
 V3 stadiumSeatColor{.055f,.085f,.12f};
 V3 stadiumAccentColor{.0f,.81f,.91f};
@@ -538,6 +539,7 @@ void collideGoalFrame(){
  }
 }
 void beginRestart(int type,int team,float x,float z){
+ if(type!=4){indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;}
  restartType=type;restartTeam=team;restartTimer=0.0f;restartX=x;restartZ=z;
  ballX=x;ballZ=z;ballY=.22f;ballVX=ballVY=ballVZ=0.0f;ballReleaseTimer=0.0f;
  stickX=stickY=0.0f;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;
@@ -546,6 +548,7 @@ void updateRestart(float dt){
  restartTimer+=dt;
  if(restartTimer<.85f)return;
  const int team=restartTeam;
+ const int awardedType=restartType;
  const int first=team==0?1:12,last=team==0?10:21;
  const float attackDirection=team==0?(homeDefendsNegative?1.0f:-1.0f):(homeDefendsNegative?-1.0f:1.0f);
  float x=restartX,z=restartZ;
@@ -578,7 +581,9 @@ void updateRestart(float dt){
   ballVZ=attackDirection*(restartType==3?12.0f:8.0f);
   ballVY=restartType==1?2.6f:1.8f;ballReleaseTimer=.42f;
  }
- lastTouchTeam=team;restartType=0;restartTimer=0.0f;
+ lastTouchTeam=team;
+ if(awardedType==4){indirectFreeKickPending=true;indirectFreeKickTeam=team;indirectFreeKickKicker=nearest;}
+ restartType=0;restartTimer=0.0f;
 }
 void update(float dt){
  tickPlayerActions(dt);
@@ -790,6 +795,7 @@ void update(float dt){
    float verticalLimit=keeper?1.90f+.20f*diving:1.72f;
    float d2=ox*ox+oz*oz;
    if(d2<radius*radius && ballY<verticalLimit && ballY>.12f){
+    if(indirectFreeKickPending&&i!=indirectFreeKickKicker){indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;}
     lastTouchTeam=i<11?0:1;
     if(i!=0&&i!=11&&activeShotOnTarget)activeShotOnTarget=false;
     float d=std::sqrt(std::max(d2,.0001f));
@@ -827,6 +833,15 @@ void update(float dt){
  bool crossedNegative=oldZ>-53.0f&&ballZ<=-53.0f&&std::abs(ballX)<3.44f&&ballY<2.22f;
  bool homeGoal=homeDefendsNegative?crossedPositive:crossedNegative;
  bool awayGoal=homeDefendsNegative?crossedNegative:crossedPositive;
+ if((homeGoal||awayGoal)&&indirectFreeKickPending){
+  const int scoringTeam=homeGoal?0:1;
+  const int awardedTeam=scoringTeam==indirectFreeKickTeam?1-scoringTeam:scoringTeam;
+  const bool ownGoal=scoringTeam!=indirectFreeKickTeam;
+  indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;
+  const bool positiveEnd=ballZ>0.0f;
+  beginRestart(ownGoal?2:3,awardedTeam,std::clamp(ballX,-33.0f,33.0f),positiveEnd?52.0f:-52.0f);
+  return;
+ }
  if(homeGoal){homeScore++;matchStatistics.recordGoal(0);activeShotOnTarget=false;beginGoalSequence(true);}
  else if(awayGoal){awayScore++;matchStatistics.recordGoal(1);activeShotOnTarget=false;beginGoalSequence(false);}
  if(std::abs(ballZ)>52.0f){
@@ -844,7 +859,7 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;sphereInstances.clear();importedPlayerMeshes.clear();importedPlayerGpuReady=false;importedPlayer=futbolnova::GltfCharacterAsset{};broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);playerActionType.fill((int)futbolnova::PlayerAction::None);playerActionTimer.fill(0.0f);playerActionDuration.fill(0.0f);makeProgram();makeSphereInstanceProgram();makeSkinnedProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;sphereInstances.clear();importedPlayerMeshes.clear();importedPlayerGpuReady=false;importedPlayer=futbolnova::GltfCharacterAsset{};broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);playerActionType.fill((int)futbolnova::PlayerAction::None);playerActionTimer.fill(0.0f);playerActionDuration.fill(0.0f);makeProgram();makeSphereInstanceProgram();makeSkinnedProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_nova_futbolnova_MainActivity_nativeLoadPlayerModel(JNIEnv* env,jclass,jbyteArray modelBytes){
  if(!modelBytes)return JNI_FALSE;
  const jsize length=env->GetArrayLength(modelBytes);
