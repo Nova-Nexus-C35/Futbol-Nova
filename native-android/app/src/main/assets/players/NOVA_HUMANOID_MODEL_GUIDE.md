@@ -1,6 +1,6 @@
 # Modelos humanos de Fútbol Nova
 
-El renderer admite un modelo humano esquelético opcional en:
+El renderer ya incluye un modelo humano esquelético en:
 
 `players/nova_humanoid.glb`
 
@@ -29,4 +29,4 @@ Ficha: https://vinish.dev/free-3d-models/athletes
 - Licencia CC BY 4.0. Incluir esta atribución en los créditos del juego:  
   `"Footballer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0`
 
-Este modelo aún no está empaquetado. Antes de copiarlo a `nova_humanoid.glb`, validar el archivo real, el material/UV, los nombres exactos de clips y la compatibilidad de atributos. La atribución debe conservarse también en `asset.copyright` y en los créditos del producto.
+Este modelo CC0 ya está empaquetado en `nova_humanoid.glb`. El test host carga el binario real mediante el parser de producción y valida la skin, geometría y clips Idle/Walk/Run. El renderer aplica el color de camiseta del equipo, pero todavía no conserva texturas/PBR del archivo. La procedencia y el crédito voluntario se documentan en `THIRD_PARTY_ASSET_CREDITS.md`.
