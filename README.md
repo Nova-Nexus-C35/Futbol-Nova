@@ -60,3 +60,6 @@ La base cubana contiene 52 equipos y 1.144 futbolistas ficticios con IDs únicos
 
 No hace falta PC ni instalar un motor en el teléfono. Los cambios se guardan en el repositorio y GitHub Actions compila la APK. El repositorio maestro NOVA y la sincronización de cambios se gestionan por separado para evitar sobrescribir datos.
 
+
+
+El runtime Android incluye ahora un personaje humano GLB CC0 (Quaternius Animated Men), importado por el parser nativo, con materiales de equipo y clips Idle/Walk/Run. La CI de esta revisión debe pasar antes de distribuir el APK actualizado.
