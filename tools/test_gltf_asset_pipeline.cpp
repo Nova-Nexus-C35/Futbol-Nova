@@ -65,6 +65,14 @@ int main(){
  expect(futbolnova::loadGltfCharacterMemory(modelBytes.data(),modelBytes.size(),realPlayer,error),"bundled humanoid GLB must load through the production character parser");
  expect(realPlayer.valid&&realPlayer.joints.size()>0&&realPlayer.joints.size()<=128,"bundled humanoid GLB must have a supported skeleton");
  expect(realPlayer.vertexCount()>0&&!realPlayer.primitives.empty(),"bundled humanoid GLB must contain drawable skinned geometry");
+ expect(realPlayer.materials.size()>=5,"bundled humanoid GLB must expose separate kit, skin and detail materials");
+ bool hasShirtMaterial=false,hasSkinMaterial=false;
+ for(const auto& material:realPlayer.materials){
+  hasShirtMaterial=hasShirtMaterial||material.name.find("Shirt")!=std::string::npos;
+  hasSkinMaterial=hasSkinMaterial||material.name.find("Skin")!=std::string::npos;
+ }
+ expect(hasShirtMaterial&&hasSkinMaterial,"bundled humanoid GLB must separate shirt and skin materials for kit recoloring");
+
  bool hasIdle=false,hasWalk=false,hasRun=false;
  for(const auto& clip:realPlayer.animations){
   hasIdle=hasIdle||clip.name.find("Idle")!=std::string::npos;
