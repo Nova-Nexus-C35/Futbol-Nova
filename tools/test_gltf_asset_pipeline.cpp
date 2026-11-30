@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 #include "GltfAssetPipeline.h"
@@ -56,5 +58,19 @@ int main(){
  expect(futbolnova::sampleGltfTrack(cubic,.5f,cubicPose,4),"cubic spline animation must be sampled");
  expect(near(cubicPose[1],.5f),"cubic spline Hermite interpolation must produce the expected midpoint");
 
+ std::ifstream modelFile("native-android/app/src/main/assets/players/nova_humanoid.glb",std::ios::binary);
+ expect(modelFile.good(),"licensed humanoid GLB must be present in Android assets");
+ std::vector<uint8_t> modelBytes((std::istreambuf_iterator<char>(modelFile)),std::istreambuf_iterator<char>());
+ futbolnova::GltfCharacterAsset realPlayer;
+ expect(futbolnova::loadGltfCharacterMemory(modelBytes.data(),modelBytes.size(),realPlayer,error),"bundled humanoid GLB must load through the production character parser");
+ expect(realPlayer.valid&&realPlayer.joints.size()>0&&realPlayer.joints.size()<=128,"bundled humanoid GLB must have a supported skeleton");
+ expect(realPlayer.vertexCount()>0&&!realPlayer.primitives.empty(),"bundled humanoid GLB must contain drawable skinned geometry");
+ bool hasIdle=false,hasWalk=false,hasRun=false;
+ for(const auto& clip:realPlayer.animations){
+  hasIdle=hasIdle||clip.name.find("Idle")!=std::string::npos;
+  hasWalk=hasWalk||clip.name.find("Walk")!=std::string::npos;
+  hasRun=hasRun||clip.name.find("Run")!=std::string::npos;
+ }
+ expect(hasIdle&&hasWalk&&hasRun,"bundled humanoid GLB must provide idle, walk and run animation clips");
  std::cout<<"PASS: glTF parse, skinned mesh, joints, weights, animation sampling and skin matrices.\n";
 }
