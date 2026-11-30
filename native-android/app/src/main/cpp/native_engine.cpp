@@ -246,14 +246,13 @@ bool drawImportedPlayer(const std::array<float,16>& vp,V3 p,bool home,float yaw,
    const int materialIndex=importedPlayer.primitives[primitiveIndex].materialIndex;
    if(materialIndex>=0&&(size_t)materialIndex<importedPlayer.materials.size()){
     const auto& material=importedPlayer.materials[(size_t)materialIndex];
-    std::string name=material.name;
-    std::transform(name.begin(),name.end(),name.begin(),[](unsigned char ch){return (char)std::tolower(ch);});
+    const std::string& name=material.name;
     const auto& base=material.baseColorFactor;
     color={base[0],base[1],base[2]};
-    if(name.find("shirt2")!=std::string::npos)color=trim;
-    else if(name.find("shirt")!=std::string::npos)color=shirt;
-    else if(name.find("pants")!=std::string::npos)color=shorts;
-    else if(name.find("socks")!=std::string::npos)color=socks;
+    if(name.find("Shirt2")!=std::string::npos)color=trim;
+    else if(name.find("Shirt")!=std::string::npos)color=shirt;
+    else if(name.find("Pants")!=std::string::npos)color=shorts;
+    else if(name.find("Socks")!=std::string::npos)color=socks;
    }
   }
   glUniform4f(skinnedColorLoc,color.x,color.y,color.z,1.0f);
