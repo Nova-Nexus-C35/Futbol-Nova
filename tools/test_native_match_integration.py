@@ -68,6 +68,11 @@ require("isOffsideAtPass" in restart_policy and "decideOffsideRestart" in restar
         "restart policy must detect offside and award an indirect free kick")
 require("isOffsideAtPass" in engine and "decideOffsideRestart" in engine,
         "offside must be enforced at the moment an AI or user pass is played")
+require("indirectFreeKickPending" in engine and "indirectFreeKickKicker" in engine,
+        "offside indirect free kicks must require a second player touch before a goal can count")
+require("decideIndirectFreeKickGoal" in restart_policy and "decideIndirectFreeKickGoal" in engine,
+        "a direct goal from an indirect free kick must become a goal kick or corner as appropriate")
+
 
 require((ROOT / "native-android/app/src/main/cpp/MatchRestartPolicy.h").is_file() and
         (ROOT / "tools/test_match_restart_policy.cpp").is_file(),
