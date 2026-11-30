@@ -49,6 +49,7 @@ float playerX=0,playerZ=0.0f,playerYaw=3.1415926f,matchTime=0,matchSeconds=0; in
 int goalSequencePhase=0; bool goalScoringHome=true; float goalSequenceTimer=0.0f;
 int restartType=0,restartTeam=0,lastTouchTeam=0; float restartTimer=0.0f,restartX=0.0f,restartZ=0.0f;
 bool indirectFreeKickPending=false; int indirectFreeKickTeam=-1,indirectFreeKickKicker=-1;
+int offsideCandidate=-1,offsideCandidateTeam=-1;
 Mesh fieldMesh{},lineMesh{},sphereMesh{},torsoMesh{},shortsMesh{},standMesh{},roofMesh{},stadiumAccentMesh{},goalMesh{};
 V3 stadiumSeatColor{.055f,.085f,.12f};
 V3 stadiumAccentColor{.0f,.81f,.91f};
@@ -561,6 +562,7 @@ void collideGoalFrame(){
  }
 }
 void beginRestart(int type,int team,float x,float z){
+ offsideCandidate=-1;offsideCandidateTeam=-1;
  if(type!=4){indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;}
  restartType=type;restartTeam=team;restartTimer=0.0f;restartX=x;restartZ=z;
  ballX=x;ballZ=z;ballY=.22f;ballVX=ballVY=ballVZ=0.0f;ballReleaseTimer=0.0f;
@@ -708,9 +710,7 @@ void update(float dt){
      std::array<std::array<float,2>,11> defenders{};
      for(int d=0;d<11;d++){const auto& defender=players[(size_t)(home?d+11:d)];defenders[(size_t)d]={defender.x,defender.z};}
      if(futbolnova::isOffsideAtPass(tx,tz,players[(size_t)closest].x,players[(size_t)closest].z,defenders,attackDirection)){
-      const auto decision=futbolnova::decideOffsideRestart(home?0:1);
-      beginRestart(static_cast<int>(decision.type),decision.team,players[(size_t)closest].x,players[(size_t)closest].z);
-      return;
+      offsideCandidate=target;offsideCandidateTeam=home?0:1;
      }
     }
    }
@@ -761,9 +761,7 @@ void update(float dt){
     for(int d=0;d<11;d++){const auto& defender=players[(size_t)(d+11)];defenders[(size_t)d]={defender.x,defender.z};}
     const auto& receiver=players[(size_t)target];
     if(futbolnova::isOffsideAtPass(receiver.x,receiver.z,playerX,playerZ,defenders,attackDirection)){
-     const auto decision=futbolnova::decideOffsideRestart(0);
-     beginRestart(static_cast<int>(decision.type),decision.team,playerX,playerZ);
-     return;
+     offsideCandidate=target;offsideCandidateTeam=0;
     }
     kickX=receiver.x-playerX;kickZ=receiver.z-playerZ;
     float len=std::sqrt(kickX*kickX+kickZ*kickZ);
@@ -817,6 +815,14 @@ void update(float dt){
    float verticalLimit=keeper?1.90f+.20f*diving:1.72f;
    float d2=ox*ox+oz*oz;
    if(d2<radius*radius && ballY<verticalLimit && ballY>.12f){
+    if(offsideCandidate==i){
+     const int offendingTeam=offsideCandidateTeam;
+     offsideCandidate=-1;offsideCandidateTeam=-1;
+     const auto decision=futbolnova::decideOffsideRestart(offendingTeam);
+     beginRestart(static_cast<int>(decision.type),decision.team,cx,cz);
+     return;
+    }
+    if(offsideCandidate>=0){offsideCandidate=-1;offsideCandidateTeam=-1;}
     if(indirectFreeKickPending&&i!=indirectFreeKickKicker){indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;}
     lastTouchTeam=i<11?0:1;
     if(i!=0&&i!=11&&activeShotOnTarget)activeShotOnTarget=false;
@@ -880,7 +886,7 @@ void update(float dt){
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_nova_futbolnova_MainActivity_nativeInit(JNIEnv*,jobject){
- std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;sphereInstances.clear();importedPlayerMeshes.clear();importedPlayerGpuReady=false;importedPlayer=futbolnova::GltfCharacterAsset{};broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);playerActionType.fill((int)futbolnova::PlayerAction::None);playerActionTimer.fill(0.0f);playerActionDuration.fill(0.0f);makeProgram();makeSphereInstanceProgram();makeSkinnedProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
+ std::lock_guard<std::mutex> lock(stateMutex);matchStatistics.reset();activeShotTeam=-1;activeShotOnTarget=false;homeScore=awayScore=0;matchSeconds=0;matchTime=0;matchPhase=0;goalSequencePhase=0;goalSequenceTimer=0;homeDefendsNegative=true;restartType=0;restartTeam=0;lastTouchTeam=0;restartTimer=0.0f;indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;offsideCandidate=-1;offsideCandidateTeam=-1;controlledPlayer=9;ballReleaseTimer=0;stickX=stickY=0;shoot=pass=skill=pressure=false;joystickPointer=pressurePointer=-1;paused=false;fixedStepClock.reset();lastFrameTime=0.0;sphereInstances.clear();importedPlayerMeshes.clear();importedPlayerGpuReady=false;importedPlayer=futbolnova::GltfCharacterAsset{};broadcastCameraReady=false;renderAnimationReady=false;playerMotion.fill(0.0f);playerAnimationPhase.fill(0.0f);playerActionType.fill((int)futbolnova::PlayerAction::None);playerActionTimer.fill(0.0f);playerActionDuration.fill(0.0f);makeProgram();makeSphereInstanceProgram();makeSkinnedProgram();initField();setupTeams();glEnable(GL_DEPTH_TEST);glClearColor(.015f,.045f,.075f,1);}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_nova_futbolnova_MainActivity_nativeLoadPlayerModel(JNIEnv* env,jclass,jbyteArray modelBytes){
  if(!modelBytes)return JNI_FALSE;
  const jsize length=env->GetArrayLength(modelBytes);
