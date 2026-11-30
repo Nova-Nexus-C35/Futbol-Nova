@@ -38,6 +38,11 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp tools/test_match_restart_policy.cpp -o "$RUNNER_TEMP/test_match_restart_policy"
           "$RUNNER_TEMP/test_match_restart_policy"
+      - name: Test offside and restart rules (host C++)
+        shell: bash
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I native-android/app/src/main/cpp tools/test_match_restart_policy.cpp -o "$RUNNER_TEMP/test_match_restart_policy"
+          "$RUNNER_TEMP/test_match_restart_policy"
       - name: Test match statistics policy (host C++)
         shell: bash
         run: |
