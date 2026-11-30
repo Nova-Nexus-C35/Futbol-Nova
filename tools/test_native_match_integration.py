@@ -51,6 +51,7 @@ for key in ("seating", "accent", "roof", "secondary_accent"):
 repository = (JAVA / "CanonicalDataRepository.java").read_text(encoding="utf-8")
 activity = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
 engine = CPP.read_text(encoding="utf-8")
+restart_policy = (ROOT / "native-android/app/src/main/cpp/MatchRestartPolicy.h").read_text(encoding="utf-8")
 
 require("originalClubsById.put(id,club)" in repository, "original club metadata must be indexed by stable ID")
 require("stadiumSeatingColor" in repository and "stadiumRoofColor" in repository,
@@ -63,6 +64,11 @@ require("futbolnova::decideGoalLineRestart(lastTouchTeam,defendingTeam)" in engi
         "goal-line restart must use the tested corner/goal-kick decision policy")
 require("futbolnova::decideThrowIn(lastTouchTeam)" in engine,
         "sideline exit must use the tested throw-in decision policy")
+require("isOffsideAtPass" in restart_policy and "decideOffsideRestart" in restart_policy,
+        "restart policy must detect offside and award an indirect free kick")
+require("isOffsideAtPass" in engine and "decideOffsideRestart" in engine,
+        "offside must be enforced at the moment an AI or user pass is played")
+
 require((ROOT / "native-android/app/src/main/cpp/MatchRestartPolicy.h").is_file() and
         (ROOT / "tools/test_match_restart_policy.cpp").is_file(),
         "restart policy header and host C++ regression test must exist")
@@ -70,7 +76,7 @@ require("if(restartType==0)matchSeconds+=futbolnova::FixedStepClock::stepSeconds
         "match clock must stop while a restart is being prepared")
 require("nativeGetRestartType" in activity and "nativeGetRestartType" in engine,
         "restart state must be exposed through JNI")
-for label in ("SAQUE DE BANDA","CÓRNER","SAQUE DE META"):
+for label in ("SAQUE DE BANDA","CÓRNER","SAQUE DE META","FUERA DE JUEGO · TIRO LIBRE INDIRECTO"):
     require(label in activity, f"scoreboard must identify restart: {label}")
 
 
