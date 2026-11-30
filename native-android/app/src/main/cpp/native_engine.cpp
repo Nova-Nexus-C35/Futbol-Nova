@@ -835,11 +835,10 @@ void update(float dt){
  bool awayGoal=homeDefendsNegative?crossedNegative:crossedPositive;
  if((homeGoal||awayGoal)&&indirectFreeKickPending){
   const int scoringTeam=homeGoal?0:1;
-  const int awardedTeam=scoringTeam==indirectFreeKickTeam?1-scoringTeam:scoringTeam;
-  const bool ownGoal=scoringTeam!=indirectFreeKickTeam;
+  const auto decision=futbolnova::decideIndirectFreeKickGoal(scoringTeam,indirectFreeKickTeam);
   indirectFreeKickPending=false;indirectFreeKickTeam=-1;indirectFreeKickKicker=-1;
   const bool positiveEnd=ballZ>0.0f;
-  beginRestart(ownGoal?2:3,awardedTeam,std::clamp(ballX,-33.0f,33.0f),positiveEnd?52.0f:-52.0f);
+  beginRestart(static_cast<int>(decision.type),decision.team,std::clamp(ballX,-33.0f,33.0f),positiveEnd?52.0f:-52.0f);
   return;
  }
  if(homeGoal){homeScore++;matchStatistics.recordGoal(0);activeShotOnTarget=false;beginGoalSequence(true);}
