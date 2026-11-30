@@ -1,6 +1,7 @@
 #include "MatchRestartPolicy.h"
 
 #include <cassert>
+#include <array>
 
 int main() {
     using futbolnova::RestartType;
@@ -24,6 +25,15 @@ int main() {
     const auto homeGoalKick = futbolnova::decideGoalLineRestart(1, 0);
     assert(homeGoalKick.type == RestartType::GoalKick);
     assert(homeGoalKick.team == 0);
+
+    const std::array<std::array<float,2>,11> defenders = {{{0,-40},{0,-35},{0,-30},{0,-25},{0,-20},{0,-15},{0,-10},{0,-5},{0,-4},{0,-3},{0,-2}}};
+    assert(futbolnova::isOffsideAtPass(0,-1,0,-10,defenders,1.0f));
+    assert(!futbolnova::isOffsideAtPass(0,-4,0,-10,defenders,1.0f));
+    assert(!futbolnova::isOffsideAtPass(0,-1,0,-0.5f,defenders,1.0f));
+    assert(!futbolnova::isOffsideAtPass(0,1,0,-10,defenders,1.0f));
+    assert(futbolnova::isOffsideAtPass(0,1,0,10,defenders,-1.0f));
+    const auto offside = futbolnova::decideOffsideRestart(0);
+    assert(offside.type == RestartType::IndirectFreeKick && offside.team == 1);
 
     return 0;
 }
