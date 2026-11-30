@@ -72,6 +72,9 @@ require("offsideCandidate==i" in engine and "offsideCandidate=target" in engine,
         "offside must be called only when the flagged receiver becomes involved in play")
 require("importedPlayer.materials" in engine and "teamKitShorts" in engine,
         "imported human characters must preserve body materials and apply per-team kit colors")
+require('fallbackKeys[]={"idle","stand","walk","run"}' in engine,
+        "missing football-specific animation clips must fall back to locomotion instead of a random celebration clip")
+
 require((ROOT / "native-android/app/src/main/assets/players/nova_humanoid.glb").is_file(),
         "a real licensed humanoid GLB must be bundled for offline Android play")
 require("CC0 1.0" in (ROOT / "native-android/app/src/main/assets/players/THIRD_PARTY_ASSET_CREDITS.md").read_text(encoding="utf-8"),
