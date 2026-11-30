@@ -310,3 +310,22 @@ Se inicia implementación y pruebas de fuera de juego con tiro libre indirecto c
 - Se registra el ejecutor del tiro libre indirecto y no se permite validar un gol directo: si entra directamente en portería rival se concede saque de meta; si entra en propia portería se concede córner al rival.
 - Se añadieron pruebas C++ host para fuera de juego en ambas orientaciones, posiciones legales, balón más adelantado, fuera de la mitad rival y consecuencias de gol directo.
 - Pendiente: ejecutar CI completa de esta revisión y probar los reinicios en un dispositivo Android. No equivale a una implementación completa de todas las leyes (VAR, árbitro visual, faltas, tarjetas, penaltis y sustituciones siguen pendientes).
+
+
+## Modelo humano CC0 integrado y fuera de juego refinado — 30-11-2026
+
+### Personaje humano real
+- Se incorporó `native-android/app/src/main/assets/players/nova_humanoid.glb`, extraído de `kendrekaran/striker-3d/assets/player.glb` en commit `57847f87ff3d924712a1bb37df9dae391aedc315`.
+- El README de origen identifica el recurso como Quaternius "Animated Men"; `assets/LICENSE-quaternius.txt` declara CC0 1.0. No se copió el código del juego de origen.
+- El GLB verificado es glTF 2.0, con una malla, una skin, 31 articulaciones, 9 materiales y 11 clips, incluidos Idle, Walk y Run.
+- El parser extrae nombres y colores base de materiales. El renderer aplica los colores de camiseta, panel secundario, pantalón y medias de cada club, conservando los colores base de piel, cabello, ojos y calzado. Las texturas PBR todavía no se dibujan.
+- El test host se amplió para cargar el archivo GLB real mediante el parser de producción y verificar skin, geometría, materiales y clips.
+- Se documentó el origen/licencia en `players/THIRD_PARTY_ASSET_CREDITS.md`.
+
+### Fuera de juego
+- Se evalúa la posición del receptor en el instante del pase, con la orientación de ataque y el segundo último adversario.
+- La infracción se señala cuando el receptor marcado interviene tocando el balón; si otro jugador interviene primero, se cancela la marca. Esto evita sancionar automáticamente a un jugador adelantado que no participa.
+- El tiro libre indirecto mantiene la regla de segundo toque: un gol directo se convierte en saque de meta; un gol en propia puerta se convierte en córner.
+- Clips deportivos ausentes (pase/tiro/entrada) usan ahora Idle/Walk/Run como fallback en vez de reproducir por error el primer clip del modelo.
+
+**Pendiente de verificación:** CI Android de esta revisión, instalación y prueba visual en un teléfono ARM64. También faltan texturas PBR, animaciones específicas de fútbol, faltas/tarjetas/penaltis, árbitro visual, sustituciones y validación de un amistoso completo en dispositivo.
