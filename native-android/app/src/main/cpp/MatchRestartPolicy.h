@@ -43,6 +43,11 @@ inline RestartDecision decideOffsideRestart(int offendingTeam) {
     return {RestartType::IndirectFreeKick, offendingTeam == 0 ? 1 : 0};
 }
 
+inline RestartDecision decideIndirectFreeKickGoal(int scoringTeam, int freeKickTeam) {
+    if (scoringTeam == freeKickTeam) return {RestartType::GoalKick, 1 - scoringTeam};
+    return {RestartType::Corner, scoringTeam};
+}
+
 inline RestartDecision decideGoalLineRestart(int lastTouchTeam, int defendingTeam) {
     if (lastTouchTeam == defendingTeam) {
         return {RestartType::Corner, defendingTeam == 0 ? 1 : 0};
