@@ -231,12 +231,34 @@ bool drawImportedPlayer(const std::array<float,16>& vp,V3 p,bool home,float yaw,
  auto playerModel=model(p.x,p.y,p.z,1.0f,1.0f,1.0f,yaw);
  auto mvp=mul(vp,playerModel);
  glUniformMatrix4fv(skinnedMvpLoc,1,GL_FALSE,mvp.data());
- V3 kit=((slot%11)==0)?teamKitKeeper[home?0:1]:teamKitShirt[home?0:1];
- glUniform4f(skinnedColorLoc,kit.x,kit.y,kit.z,1.0f);
+ const int team=home?0:1;
+ const bool goalkeeper=(slot%11)==0;
+ const V3 shirt=goalkeeper?teamKitKeeper[(size_t)team]:teamKitShirt[(size_t)team];
+ const V3 trim=teamKitTrim[(size_t)team],shorts=teamKitShorts[(size_t)team],socks=teamKitSocks[(size_t)team];
  glBindBuffer(GL_UNIFORM_BUFFER,skinnedBoneUbo);
  glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(importedBoneUniformData),importedBoneUniformData.data());
  glBindBufferBase(GL_UNIFORM_BUFFER,0,skinnedBoneUbo);
- for(const auto& primitive:importedPlayerMeshes){glBindVertexArray(primitive.vao);glDrawElements(GL_TRIANGLES,primitive.indexCount,GL_UNSIGNED_INT,nullptr);}
+ for(size_t primitiveIndex=0;primitiveIndex<importedPlayerMeshes.size();primitiveIndex++){
+  const auto& primitive=importedPlayerMeshes[primitiveIndex];
+  V3 color=shirt;
+  if(primitiveIndex<importedPlayer.primitives.size()){
+   const int materialIndex=importedPlayer.primitives[primitiveIndex].materialIndex;
+   if(materialIndex>=0&&(size_t)materialIndex<importedPlayer.materials.size()){
+    const auto& material=importedPlayer.materials[(size_t)materialIndex];
+    std::string name=material.name;
+    std::transform(name.begin(),name.end(),name.begin(),[](unsigned char ch){return (char)std::tolower(ch);});
+    const auto& base=material.baseColorFactor;
+    color={base[0],base[1],base[2]};
+    if(name.find("shirt2")!=std::string::npos)color=trim;
+    else if(name.find("shirt")!=std::string::npos)color=shirt;
+    else if(name.find("pants")!=std::string::npos)color=shorts;
+    else if(name.find("socks")!=std::string::npos)color=socks;
+   }
+  }
+  glUniform4f(skinnedColorLoc,color.x,color.y,color.z,1.0f);
+  glBindVertexArray(primitive.vao);
+  glDrawElements(GL_TRIANGLES,primitive.indexCount,GL_UNSIGNED_INT,nullptr);
+ }
  glBindVertexArray(0);
  return true;
 }
