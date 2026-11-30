@@ -32,6 +32,10 @@ int main() {
     assert(!futbolnova::isOffsideAtPass(0,-1,0,-0.5f,defenders,1.0f));
     assert(!futbolnova::isOffsideAtPass(0,1,0,-10,defenders,1.0f));
     assert(futbolnova::isOffsideAtPass(0,1,0,10,defenders,-1.0f));
+    const auto directIndirectGoal = futbolnova::decideIndirectFreeKickGoal(0,0);
+    assert(directIndirectGoal.type == RestartType::GoalKick && directIndirectGoal.team == 1);
+    const auto ownGoalFromIndirect = futbolnova::decideIndirectFreeKickGoal(1,0);
+    assert(ownGoalFromIndirect.type == RestartType::Corner && ownGoalFromIndirect.team == 1);
     const auto offside = futbolnova::decideOffsideRestart(0);
     assert(offside.type == RestartType::IndirectFreeKick && offside.team == 1);
 
