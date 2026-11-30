@@ -8,6 +8,7 @@ on:
       - "tools/validate_native_data.py"
       - "tools/test_native_match_integration.py"
       - "tools/test_gltf_asset_pipeline.cpp"
+      - "tools/test_match_restart_policy.cpp"
       - "docs/**"
       - ".github/workflows/futbol-nova-native-android.yml"
   pull_request:
@@ -16,6 +17,8 @@ on:
       - "native-android/**"
       - "data/**"
       - "tools/validate_native_data.py"
+      - "tools/test_match_restart_policy.cpp"
+      - "tools/test_native_match_integration.py"
       - ".github/workflows/futbol-nova-native-android.yml"
   workflow_dispatch:
 permissions:
