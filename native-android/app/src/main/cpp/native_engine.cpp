@@ -675,7 +675,18 @@ void update(float dt){
      if(score<best){best=score;target=i;}
     }
    }
-   if(target>=0){tx=players[(size_t)target].x;tz=players[(size_t)target].z;}
+   if(target>=0){
+    tx=players[(size_t)target].x;tz=players[(size_t)target].z;
+    if(!takeShot){
+     std::array<std::array<float,2>,11> defenders{};
+     for(int d=0;d<11;d++){const auto& defender=players[(size_t)(home?d+11:d)];defenders[(size_t)d]={defender.x,defender.z};}
+     if(futbolnova::isOffsideAtPass(tx,tz,players[(size_t)closest].x,players[(size_t)closest].z,defenders,attackDirection)){
+      const auto decision=futbolnova::decideOffsideRestart(home?0:1);
+      beginRestart(static_cast<int>(decision.type),decision.team,players[(size_t)closest].x,players[(size_t)closest].z);
+      return;
+     }
+    }
+   }
    if(!takeShot&&target<0){
     ballX=players[(size_t)closest].x;ballZ=players[(size_t)closest].z+attackDirection*.78f;
     ballY=.24f;ballVX=ballVZ=ballVY=0;ballReleaseTimer=.18f;kicked=true;
@@ -717,7 +728,20 @@ void update(float dt){
     if(blocked)score+=18.0f;
     if(score<best){best=score;target=i;}
    }
-   if(target>=0){kickX=players[(size_t)target].x-playerX;kickZ=players[(size_t)target].z-playerZ;float len=std::sqrt(kickX*kickX+kickZ*kickZ);if(len>.001f){kickX/=len;kickZ/=len;}}
+   if(target>=0){
+    const float attackDirection=homeDefendsNegative?1.0f:-1.0f;
+    std::array<std::array<float,2>,11> defenders{};
+    for(int d=0;d<11;d++){const auto& defender=players[(size_t)(d+11)];defenders[(size_t)d]={defender.x,defender.z};}
+    const auto& receiver=players[(size_t)target];
+    if(futbolnova::isOffsideAtPass(receiver.x,receiver.z,playerX,playerZ,defenders,attackDirection)){
+     const auto decision=futbolnova::decideOffsideRestart(0);
+     beginRestart(static_cast<int>(decision.type),decision.team,playerX,playerZ);
+     return;
+    }
+    kickX=receiver.x-playerX;kickZ=receiver.z-playerZ;
+    float len=std::sqrt(kickX*kickX+kickZ*kickZ);
+    if(len>.001f){kickX/=len;kickZ/=len;}
+   }
   }
   if(pass)matchStatistics.recordPassAttempt(0);
   triggerPlayerAction(controlledPlayer,shoot?futbolnova::PlayerAction::Shot:futbolnova::PlayerAction::Pass,.62f);
